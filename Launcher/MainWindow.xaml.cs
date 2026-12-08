@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     static string SavesFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StardewValley", "Saves");
     static string LogFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StardewValley", "ErrorLogs", "SMAPI-latest.txt");
     static string BackupFolder => Path.Combine(Settings.DataFolder, "backups");
+    // the same place the mod looks: next to the saves, so updates never remove them
+    static string PicturesFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StardewValley", "ValleyFinderPictures");
 
     public MainWindow()
     {
@@ -356,7 +358,11 @@ public partial class MainWindow : Window
 
     void OnDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) ImportPaths(paths);
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        var pictures = paths.Where(ModLibrary.IsPicture).ToList();
+        var mods = paths.Except(pictures).ToArray();
+        if (mods.Length > 0) ImportPaths(mods);
+        if (pictures.Count > 0) AddPictures(pictures);
     }
 
     async void ImportPaths(string[] paths)
@@ -379,6 +385,31 @@ public partial class MainWindow : Window
         ShowFinder();
         Reload($"Added {results.Count - skipped.Count} of {results.Count}."
                + (skipped.Count > 0 ? "\n" + string.Join("   |   ", skipped.Take(6).Select(r => $"{r.Source}: {r.Message}")) : ""));
+    }
+
+    // ---------------------------------------------------------------- game pictures
+
+    void OnAddPictures(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Pictures (*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp)|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp", Multiselect = true, Title = "Choose pictures for the game" };
+        if (dialog.ShowDialog(this) == true) AddPictures(dialog.FileNames);
+    }
+
+    void AddPictures(IEnumerable<string> files)
+    {
+        try
+        {
+            var (added, there) = ModLibrary.AddPictures(files, PicturesFolder);
+            StatusText.Text = $"Added {added} picture{(added == 1 ? "" : "s")}." + (there > 0 ? $" {there} already there." : "")
+                              + " In game press F7, then Pictures (Look for new ones if the game is open).";
+        }
+        catch (Exception ex) { StatusText.Text = "Couldn't add the pictures: " + ex.Message; }
+    }
+
+    void OnOpenPictures(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(PicturesFolder);
+        Open(PicturesFolder);
     }
 
     // ---------------------------------------------------------------- profiles, Twitch, colours

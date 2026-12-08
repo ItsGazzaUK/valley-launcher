@@ -23,6 +23,8 @@ public partial class ModEntry
         _save = Environment.GetEnvironmentVariable("VALLEYFINDER_SAVE");
         if (string.IsNullOrEmpty(_out) || string.IsNullOrEmpty(_save)) return;
         Directory.CreateDirectory(_out);
+        // never the player's real pictures
+        Pictures.Use(Path.Combine(_out, "pictures"));
         Helper.Events.GameLoop.UpdateTicked += SelfTestTick;
     }
 
@@ -227,6 +229,77 @@ public partial class ModEntry
         steps.Add(() => { SetColour(0, new Color(10, 40, 40)); SetColour(1, new Color(255, 190, 40)); SetColour(2, Color.White); });
         Show("11-custom", Tab.Colours, "");
 
+        // ---- pictures
+        void Frame(string name)
+        {
+            using (var world = File.Create(Path.Combine(_out, name + "-world.png")))
+                Game1.game1.screen.SaveAsPng(world, Game1.game1.screen.Width, Game1.game1.screen.Height);
+            Log("captured " + name);
+        }
+        steps.Add(() =>
+        {
+            Log("pictures: " + string.Join(", ", Pictures.Files()));
+            foreach (var file in Pictures.Files())
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var picture = Pictures.Get(file);
+                if (picture == null) { Log($"  {file}: could not open (expected for the broken one)"); continue; }
+                var distinct = picture.Frames.Select(f => { var d = new Color[f.Width * f.Height]; f.GetData(d); uint h = 17; foreach (var c in d) h = unchecked(h * 31 + c.PackedValue); return h; }).Distinct().Count();
+                Log($"  {file}: {picture.Width}x{picture.Height} frames={picture.Frames.Length} different={distinct} loop={picture.Total}ms load={watch.ElapsedMilliseconds}ms thumb={Pictures.Thumb(file)?.Width}");
+            }
+            Log($"outside the folder refused: {Pictures.Get("..\\report.txt") == null}");
+        });
+        Show("30-pictures-tab", Tab.Pictures, "");
+        steps.Add(() =>
+        {
+            var place = new PlaceMenu(this, "badge.png", true);
+            Game1.activeClickableMenu = place;
+            place.receiveScrollWheelAction(1);
+            place.receiveScrollWheelAction(1);
+            Render2("31-placing", place);
+            place.Drop();
+            Log($"screen placing: count={Pictures.Screen.Count} size={Pictures.Screen[0].Size:0} closed={Game1.activeClickableMenu == null}");
+            Pictures.Screen[0].X = 0.12f; Pictures.Screen[0].Y = 0.2f;
+            var world = new PlaceMenu(this, "owner.gif", false);
+            Game1.activeClickableMenu = world;
+            world.receiveRightClick(0, 0);
+            Log($"cancel leaves nothing: world={Pictures.World.Count} closed={Game1.activeClickableMenu == null}");
+            var me = Game1.player.getStandingPosition();
+            Pictures.Add(new Placed { File = "owner.gif", Location = Game1.currentLocation.NameOrUniqueName, X = me.X - 128, Y = me.Y - 32, Size = 3 });
+            // in front of the farmer, to show the depth order
+            Pictures.Add(new Placed { File = "badge.png", Location = Game1.currentLocation.NameOrUniqueName, X = me.X + 16, Y = me.Y + 40, Size = 1.5f, Opacity = 0.75f });
+        });
+        steps.Add(() => Frame("32-indoors"));
+        steps.Add(() => RenderGame("33-screen-sticker", false));
+        steps.Add(() =>
+        {
+            var first = Pictures.World.Count + Pictures.Screen.Count;
+            Pictures.Use(Pictures.Folder);
+            Log($"reloaded from disk: {Pictures.World.Count + Pictures.Screen.Count} of {first}, here={Pictures.Here().Count()}");
+        });
+        steps.Add(() => { var m = new FinderMenu(this, Tab.Pictures); Game1.activeClickableMenu = m; });
+        steps.Add(() =>
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            var window = new Rectangle(m.xPositionOnScreen, m.yPositionOnScreen, m.width, m.height);
+            Render("34-pictures-tab", m);
+            m.receiveLeftClick(window.Right - 200, window.Y + 140); // the "Placed here" button
+        });
+        steps.Add(() => { var m = (FinderMenu)Game1.activeClickableMenu; Render("35-placed", m); m.exitThisMenu(false); });
+        steps.Add(() =>
+        {
+            foreach (var item in Pictures.Here().ToList()) Pictures.Remove(item);
+            Log($"removed all: {Pictures.Here().Count()}");
+        });
+        // a big picture whose bottom edge is just above the farmer's feet: the farmer should be in front
+        steps.Add(() =>
+        {
+            var me = Game1.player.getStandingPosition();
+            Pictures.Add(new Placed { File = "badge.png", Location = Game1.currentLocation.NameOrUniqueName, X = me.X, Y = me.Y - 20, Size = 4 });
+        });
+        steps.Add(() => Frame("36-behind-farmer"));
+        steps.Add(() => { foreach (var item in Pictures.Here().ToList()) Pictures.Remove(item); });
+
         uint original = 0;
         uint Fingerprint()
         {
@@ -274,6 +347,14 @@ public partial class ModEntry
         return steps;
     }
 
+    void Render2(string name, IClickableMenu menu)
+    {
+        var previous = Game1.activeClickableMenu;
+        Game1.activeClickableMenu = menu;
+        RenderGame(name, true);
+        Game1.activeClickableMenu = previous;
+    }
+
     /// <summary>The game's own HUD or open menu, drawn with the game's sprite batch.</summary>
     void RenderGame(string name, bool menuOnly)
     {
@@ -292,6 +373,7 @@ public partial class ModEntry
             {
                 CallGame("drawHUD");
                 foreach (var menu in Game1.onScreenMenus.ToList()) menu.draw(b);
+                DrawOverlay(b);
                 for (int i = 0; i < Game1.hudMessages.Count; i++)
                 {
                     Game1.hudMessages[i].transparency = 1f;

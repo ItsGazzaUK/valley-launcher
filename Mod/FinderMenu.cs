@@ -6,7 +6,7 @@ using StardewValley.Menus;
 
 namespace ValleyFinder;
 
-public enum Tab { People, Items, Ready, Places, HowTo, Today, Twitch, Colours }
+public enum Tab { People, Items, Ready, Places, HowTo, Today, Twitch, Pictures, Colours }
 
 public enum Paint { GameMenus, GameHud, Finder }
 
@@ -16,7 +16,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     static readonly (Tab Tab, string Label)[] Tabs =
     {
         (Tab.People, "People"), (Tab.Items, "My stuff"), (Tab.Ready, "Ready"), (Tab.Places, "Places"),
-        (Tab.HowTo, "How to get"), (Tab.Today, "Today"), (Tab.Twitch, "Twitch"), (Tab.Colours, "Colours")
+        (Tab.HowTo, "How to get"), (Tab.Today, "Today"), (Tab.Twitch, "Twitch"), (Tab.Pictures, "Pictures"), (Tab.Colours, "Colours")
     };
 
     static string _lastQuery = "";
@@ -82,9 +82,10 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
 
     internal void Open(Tab tab)
     {
-        if (Locked && tab is not (Tab.Twitch or Tab.Colours)) tab = Tab.Twitch;
+        if (Locked && !Free(tab)) tab = Tab.Twitch;
         _tab = tab;
         if (tab is not (Tab.Twitch or Tab.Colours)) _mod.LastTab = tab;
+        if (tab == Tab.Pictures) _files = _mod.Pictures.Files();
         _typingChannel = tab == Tab.Twitch && !_mod.Twitch.Running;
         _scroll = 0;
         _selected = null;
@@ -230,6 +231,9 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
             }
     }
 
+    /// <summary>Tabs that work before Twitch is connected.</summary>
+    static bool Free(Tab tab) => tab is Tab.Twitch or Tab.Pictures or Tab.Colours;
+
     public override void receiveScrollWheelAction(int direction)
     {
         _scroll = Math.Max(0, _scroll - Math.Sign(direction) * 2);
@@ -289,7 +293,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         for (int i = 0; i < Tabs.Length; i++)
         {
             var tab = Tabs[i].Tab;
-            bool allowed = !Locked || tab is Tab.Twitch or Tab.Colours;
+            bool allowed = !Locked || Free(tab);
             Add(b, new Rectangle(x + i * tabWidth, y, tabWidth - 6, 44), Tabs[i].Label, () => Open(tab), tab == _tab, allowed);
         }
         y += 56;
@@ -297,6 +301,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
 
         if (_tab == Tab.Twitch) DrawTwitch(b, body);
         else if (_tab == Tab.Colours) DrawColours(b, body);
+        else if (_tab == Tab.Pictures) DrawPictures(b, body);
         else if (_tab == Tab.Today) DrawToday(b, body);
         else DrawSearch(b, body);
 
@@ -443,6 +448,129 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     }
 
     static string OnOff(bool on) => on ? "ON" : "OFF";
+
+    // ---------------------------------------------------------------- pictures
+
+    List<string> _files = new();
+    string _file;
+    bool _showPlaced;
+
+    void StartPlacing(string file, bool onScreen, Placed moving = null)
+    {
+        var place = new PlaceMenu(_mod, file, onScreen, moving);
+        if (!place.Usable) { Game1.playSound("cancel"); return; }
+        exitThisMenu(false);
+        Game1.activeClickableMenu = place;
+    }
+
+    void OpenPicturesFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_mod.Pictures.Folder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_mod.Pictures.Folder) { UseShellExecute = true });
+        }
+        catch (Exception ex) { _mod.Warn("Couldn't open the folder: " + ex.Message); }
+    }
+
+    void DrawPictures(SpriteBatch b, Rectangle body)
+    {
+        int x = body.X + 4, y = body.Y;
+        int half = (body.Width - 14) / 2;
+        var placed = _mod.Pictures.Here().ToList();
+        Add(b, new Rectangle(x, y, half, 44), "My pictures", () => { _showPlaced = false; _scroll = 0; }, !_showPlaced);
+        Add(b, new Rectangle(x + half + 6, y, half, 44), $"Placed here ({placed.Count})", () => { _showPlaced = true; _scroll = 0; }, _showPlaced);
+        y += 56;
+
+        int footer = body.Bottom - 44;
+        int third = (body.Width - 20) / 3;
+        Add(b, new Rectangle(x, footer, third, 42), "Open pictures folder", OpenPicturesFolder);
+        Add(b, new Rectangle(x + third + 6, footer, third, 42), "Look for new ones", () => _files = _mod.Pictures.Files());
+        Add(b, new Rectangle(x + 2 * (third + 6), footer, third, 42), "Show pictures: " + OnOff(Config.ShowPictures), () => Config.ShowPictures = !Config.ShowPictures);
+
+        var area = new Rectangle(body.X, y, body.Width, footer - y - 10);
+        if (_showPlaced) DrawPlaced(b, area, placed);
+        else DrawMyPictures(b, area);
+    }
+
+    void DrawThumb(SpriteBatch b, Picture picture, Rectangle box)
+    {
+        if (picture == null)
+        {
+            ValleyFinder.Draw.Border(b, box, T.Faded, 2);
+            return;
+        }
+        float scale = Math.Min(box.Width / (float)picture.Width, box.Height / (float)picture.Height);
+        int w = (int)(picture.Width * scale), h = (int)(picture.Height * scale);
+        b.Draw(picture.Frame(), new Rectangle(box.Center.X - w / 2, box.Center.Y - h / 2, w, h), Color.White);
+    }
+
+    void DrawMyPictures(SpriteBatch b, Rectangle area)
+    {
+        if (_files.Count == 0)
+        {
+            Text(b, "No pictures yet.", area.X + 4, area.Y + 4, T.Accent);
+            Text(b, "Press \"Open pictures folder\", drop PNG, JPG or GIF files in,", area.X + 4, area.Y + 40, null, area.Width);
+            Text(b, "then press \"Look for new ones\".", area.X + 4, area.Y + 70, null, area.Width);
+            return;
+        }
+        if (_file == null || !_files.Contains(_file)) _file = _files[0];
+
+        int listWidth = (int)(area.Width * 0.45f);
+        const int row = 58;
+        int visible = Math.Max(1, area.Height / row);
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _files.Count - visible));
+        for (int i = 0; i < visible && i + _scroll < _files.Count; i++)
+        {
+            var file = _files[i + _scroll];
+            var box = new Rectangle(area.X, area.Y + i * row, listWidth, row - 6);
+            ValleyFinder.Draw.Rect(b, box, file == _file ? Color.Lerp(T.Soft, T.Accent, 0.4f) : T.Soft);
+            DrawThumb(b, _mod.Pictures.Thumb(file), new Rectangle(box.X + 8, box.Y + 4, 44, 44));
+            Text(b, file, box.X + 64, box.Y + 12, null, box.Width - 72, 0.85f);
+            _buttons.Add((box, () => _file = file));
+        }
+
+        var side = new Rectangle(area.X + listWidth + 16, area.Y, area.Width - listWidth - 16, area.Height);
+        ValleyFinder.Draw.Rect(b, side, T.Soft);
+        var picture = _mod.Pictures.Get(_file);
+        var preview = new Rectangle(side.X + 14, side.Y + 14, side.Width - 28, side.Height - 138);
+        DrawThumb(b, picture, preview);
+        Text(b, picture == null ? "This file couldn't be opened." : _file + (picture.Animated ? "  (animated)" : ""),
+            side.X + 14, side.Bottom - 116, T.Faded, side.Width - 28, 0.75f);
+        if (picture == null) return;
+        var chosen = _file;
+        Add(b, new Rectangle(side.X + 14, side.Bottom - 90, side.Width - 28, 36), "STICK ON MY SCREEN", () => StartPlacing(chosen, true), true);
+        Add(b, new Rectangle(side.X + 14, side.Bottom - 46, side.Width - 28, 36), "PLACE IN THE WORLD", () => StartPlacing(chosen, false), true);
+    }
+
+    void DrawPlaced(SpriteBatch b, Rectangle area, List<Placed> placed)
+    {
+        if (placed.Count == 0)
+        {
+            Text(b, "Nothing is placed on your screen or in this area yet.", area.X + 4, area.Y + 4, T.Faded, area.Width);
+            return;
+        }
+        const int row = 58;
+        int visible = Math.Max(1, area.Height / row);
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, placed.Count - visible));
+        for (int i = 0; i < visible && i + _scroll < placed.Count; i++)
+        {
+            var item = placed[i + _scroll];
+            var box = new Rectangle(area.X, area.Y + i * row, area.Width, row - 6);
+            ValleyFinder.Draw.Rect(b, box, T.Soft);
+            DrawThumb(b, _mod.Pictures.Thumb(item.File), new Rectangle(box.X + 8, box.Y + 4, 44, 44));
+            Text(b, item.File, box.X + 64, box.Y + 2, null, box.Width - 520, 0.85f);
+            Text(b, item.OnScreen ? "On your screen" : "In the world, here", box.X + 64, box.Y + 28, T.Faded, box.Width - 520, 0.7f);
+            int right = box.Right - 8;
+            Add(b, new Rectangle(right - 120, box.Y + 6, 120, 40), "Remove", () => _mod.Pictures.Remove(item));
+            Add(b, new Rectangle(right - 248, box.Y + 6, 120, 40), "Move / size", () => StartPlacing(item.File, item.OnScreen, item));
+            Add(b, new Rectangle(right - 436, box.Y + 6, 180, 40), $"Solid: {(int)Math.Round(item.Opacity * 100)}%", () =>
+            {
+                item.Opacity = item.Opacity <= 0.3f ? 1f : (float)Math.Round(item.Opacity - 0.25f, 2);
+                _mod.Pictures.Save();
+            });
+        }
+    }
 
     void DrawColours(SpriteBatch b, Rectangle body)
     {

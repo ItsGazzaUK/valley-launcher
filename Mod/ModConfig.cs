@@ -20,6 +20,7 @@ public class ModConfig
     // on screen
     public bool ShowHudButton { get; set; } = true;
     public bool ShowTodayWidget { get; set; } = true;
+    public bool ShowPictures { get; set; } = true;
 
     // Stardew's own interface (hex RRGGBB, empty = leave it as it is)
     public string GameMenuColour { get; set; } = "";

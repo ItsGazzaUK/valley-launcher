@@ -298,6 +298,34 @@ public class ModLibrary
             }
     }
 
+    // ---------------------------------------------------------------- pictures for the game
+
+    static readonly string[] PictureTypes = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp" };
+
+    public static bool IsPicture(string path)
+        => File.Exists(path) && PictureTypes.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    /// <summary>Copies images into the Valley Finder's pictures folder. Existing files are never overwritten.</summary>
+    public static (int Added, int AlreadyThere) AddPictures(IEnumerable<string> files, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        int added = 0, there = 0;
+        foreach (var file in files.Where(IsPicture))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var type = Path.GetExtension(file);
+            var target = Path.Combine(folder, name + type);
+            for (int i = 2; File.Exists(target) && !SameBytes(file, target); i++) target = Path.Combine(folder, $"{name} {i}{type}");
+            if (File.Exists(target)) { there++; continue; }
+            File.Copy(file, target);
+            added++;
+        }
+        return (added, there);
+    }
+
+    static bool SameBytes(string a, string b)
+        => new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
+
     // ---------------------------------------------------------------- extras
 
     /// <summary>The Valley Finder's settings file, wherever the mod is installed.</summary>

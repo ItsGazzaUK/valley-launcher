@@ -1,8 +1,8 @@
 {
   "Name": "Gazza's Valley Finder",
   "Author": "GazzaUK",
-  "Version": "1.1.0",
-  "Description": "Find people, items and places in the Valley, with Twitch chat commands, and recolour the game's menus and HUD.",
+  "Version": "1.2.0",
+  "Description": "Find people, items and places in the Valley, with Twitch chat commands, and recolour the game's menus and HUD, and your own pictures in game.",
   "UniqueID": "GazzaUK.ValleyFinder",
   "EntryDll": "ValleyFinder.dll",
   "MinimumApiVersion": "4.0.0",

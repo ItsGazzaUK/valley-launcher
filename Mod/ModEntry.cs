@@ -13,6 +13,7 @@ public partial class ModEntry : Mod
     public TwitchClient Twitch { get; } = new();
     public Tracker Tracker { get; } = new();
     public GameTint Tint { get; private set; }
+    public Pictures Pictures { get; private set; }
     public Tab LastTab { get; set; } = Tab.People;
 
     ChatHandler _chat;
@@ -28,6 +29,8 @@ public partial class ModEntry : Mod
         Theme = Theme.From(Config);
         _chat = new ChatHandler(this);
         Tint = new GameTint(helper, () => Config);
+        // next to the saves rather than in the mod folder, so an update can't remove them
+        Pictures = new Pictures(Monitor, Path.Combine(Constants.DataPath, "ValleyFinderPictures"));
 
         helper.Events.GameLoop.GameLaunched += OnLaunched;
         helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Tracker.Stop(); };
@@ -37,6 +40,11 @@ public partial class ModEntry : Mod
         helper.Events.Input.ButtonPressed += OnButton;
         helper.Events.Display.RenderedWorld += (_, e) => { if (Context.IsWorldReady && !Game1.eventUp) Tracker.DrawWorld(e.SpriteBatch, Theme); };
         helper.Events.Display.RenderedHud += OnHud;
+        helper.Events.Display.RenderedStep += (_, e) =>
+        {
+            if (e.Step == StardewValley.Mods.RenderSteps.World_Sorted && Context.IsWorldReady && Config.ShowPictures && !Game1.eventUp)
+                Pictures.DrawWorld(e.SpriteBatch, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
+        };
         helper.ConsoleCommands.Add("vf_find", "Search the Valley Finder. Usage: vf_find <name>", ConsoleFind);
 
         SetupSelfTest();
@@ -128,6 +136,8 @@ public partial class ModEntry : Mod
 
     void DrawOverlay(SpriteBatch b)
     {
+        // under the finder's own boxes
+        if (Config.ShowPictures) Pictures.DrawScreen(b, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
         if (Game1.activeClickableMenu == null)
         {
             if (Config.ShowHudButton)
@@ -149,6 +159,7 @@ public partial class ModEntry : Mod
     void OnButton(object sender, ButtonPressedEventArgs e)
     {
         if (!Context.IsWorldReady) return;
+        if (Game1.activeClickableMenu is PlaceMenu) return;
         if (Game1.activeClickableMenu is FinderMenu open)
         {
             if (Config.OpenMenuKey.JustPressed()) open.exitThisMenu();

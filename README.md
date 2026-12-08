@@ -19,6 +19,7 @@ No password or token is needed: it only reads chat. It never posts in chat.
 | How to get | Shops, crops, fishing, forage, recipes, machines, mine tips |
 | Today | Date, weather, luck, birthdays, what's ready |
 | Twitch | Channel, chat settings, cooldown |
+| Pictures | Your own images and GIFs, on screen or in the world |
 | Colours | **Game menus** and **Game HUD** colours, finder window looks, show/hide the on-screen boxes |
 
 **SHOW ME THE WAY** gives you an arrow and a marker that lead you through each door.
@@ -29,6 +30,18 @@ No password or token is needed: it only reads chat. It never posts in chat.
 **Colours > Game HUD** repaints the clock and money box, energy and health bars and pop-up messages.
 **Original** puts it back. It works on top of interface packs. The game's files are never changed.
 A few small pieces (such as the portrait frame) and text colour stay as they were.
+
+## Your pictures
+Add PNG, JPG or GIF files with **Add pictures** in the launcher, by dragging them onto it, or by dropping
+them into `%APPDATA%\StardewValley\ValleyFinderPictures`. In game: **F7 > Pictures**.
+
+- **Stick on my screen** keeps it in place on the HUD, in every save.
+- **Place in the world** puts it on the map you're on, in this save. You can walk in front and behind.
+- Left click drops it, the mouse wheel (or + / -) sizes it, right click cancels.
+- **Placed here** changes how solid it is, moves, resizes or removes it.
+
+Only you see them (not other players in co-op). Your save file isn't changed, and works as normal without the mod.
+GIFs are shown at up to 360 pixels and 120 frames.
 
 ## Chat commands
 `!where abigail` `!get pufferfish` `!gift sam` `!today` `!birthday` `!love` `!finder`

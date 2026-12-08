@@ -55,7 +55,7 @@
             </WrapPanel>
             <Grid Grid.Row="1" Margin="0,0,0,8">
                 <TextBox x:Name="SearchBox" TextChanged="OnSearch"/>
-                <TextBlock x:Name="SearchHint" Text="Search your mods... (you can also drag zips or folders onto this window)"
+                <TextBlock x:Name="SearchHint" Text="Search your mods... (drag zips, folders or pictures onto this window)"
                            IsHitTestVisible="False" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource Faded}"/>
             </Grid>
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -92,6 +92,13 @@
                     <TextBox x:Name="ChannelBox" MaxLength="60"/>
                 </DockPanel>
                 <TextBlock x:Name="ChannelText" TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,4,0,16"/>
+
+                <TextBlock Text="Game pictures" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,4"/>
+                <TextBlock Text="Pictures and GIFs to put in the game (F7, then Pictures). You can also drag them onto this window." TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,0,0,6"/>
+                <WrapPanel Margin="0,0,0,8">
+                    <Button Content="Add pictures..." Click="OnAddPictures"/>
+                    <Button Content="Open folder" Click="OnOpenPictures"/>
+                </WrapPanel>
 
                 <TextBlock Text="Launcher colours" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,4"/>
                 <TextBlock Text="For game menu and HUD colours: press F7 in game, then Colours." TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,0,0,6"/>
