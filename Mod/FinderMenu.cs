@@ -559,8 +559,9 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
             var box = new Rectangle(area.X, area.Y + i * row, area.Width, row - 6);
             ValleyFinder.Draw.Rect(b, box, T.Soft);
             DrawThumb(b, _mod.Pictures.Thumb(item.File), new Rectangle(box.X + 8, box.Y + 4, 44, 44));
-            Text(b, item.File, box.X + 64, box.Y + 2, null, box.Width - 520, 0.85f);
-            Text(b, item.OnScreen ? "On your screen" : "In the world, here", box.X + 64, box.Y + 28, T.Faded, box.Width - 520, 0.7f);
+            int words = box.Width - (item.OnScreen ? 520 : 716);
+            Text(b, item.File, box.X + 64, box.Y + 2, null, words, 0.85f);
+            Text(b, item.OnScreen ? "On your screen" : "In the world, here", box.X + 64, box.Y + 28, T.Faded, words, 0.7f);
             int right = box.Right - 8;
             Add(b, new Rectangle(right - 120, box.Y + 6, 120, 40), "Remove", () => _mod.Pictures.Remove(item));
             Add(b, new Rectangle(right - 248, box.Y + 6, 120, 40), "Move / size", () => StartPlacing(item.File, item.OnScreen, item));
@@ -569,6 +570,12 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
                 item.Opacity = item.Opacity <= 0.3f ? 1f : (float)Math.Round(item.Opacity - 0.25f, 2);
                 _mod.Pictures.Save();
             });
+            if (!item.OnScreen)
+                Add(b, new Rectangle(right - 624, box.Y + 6, 180, 40), item.Standing ? "Stands up" : "Walk over it", () =>
+                {
+                    item.Standing = !item.Standing;
+                    _mod.Pictures.Save();
+                });
         }
     }
 

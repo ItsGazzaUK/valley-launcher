@@ -291,13 +291,30 @@ public partial class ModEntry
             foreach (var item in Pictures.Here().ToList()) Pictures.Remove(item);
             Log($"removed all: {Pictures.Here().Count()}");
         });
-        // a big picture whose bottom edge is just above the farmer's feet: the farmer should be in front
+        // a big picture reaching below the farmer's feet: flat, the farmer is on top; standing, it covers them
         steps.Add(() =>
         {
             var me = Game1.player.getStandingPosition();
-            Pictures.Add(new Placed { File = "badge.png", Location = Game1.currentLocation.NameOrUniqueName, X = me.X, Y = me.Y - 20, Size = 4 });
+            Pictures.Add(new Placed { File = "badge.png", Location = Game1.currentLocation.NameOrUniqueName, X = me.X, Y = me.Y + 96, Size = 4 });
         });
-        steps.Add(() => Frame("36-behind-farmer"));
+        steps.Add(() => Frame("36-flat"));
+        steps.Add(() => { foreach (var item in Pictures.World) item.Standing = true; });
+        steps.Add(() => Frame("37-standing"));
+        steps.Add(() => { var m = new FinderMenu(this, Tab.Pictures); Game1.activeClickableMenu = m; });
+        steps.Add(() =>
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            m.receiveLeftClick(m.xPositionOnScreen + m.width - 200, m.yPositionOnScreen + 140); // "Placed here"
+        });
+        steps.Add(() =>
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            Render("38-placed", m);
+            // the new button is the leftmost of the four in the first row
+            m.receiveLeftClick(m.xPositionOnScreen + m.width - 28 - 624 + 90, m.yPositionOnScreen + 196);
+            Log($"layer button: standing={Pictures.World[0].Standing}");
+            m.exitThisMenu(false);
+        });
         steps.Add(() => { foreach (var item in Pictures.Here().ToList()) Pictures.Remove(item); });
 
         uint original = 0;

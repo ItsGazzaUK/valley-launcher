@@ -25,6 +25,7 @@ public class PlaceMenu : IClickableMenu
             File = file,
             Size = moving?.Size ?? (onScreen ? 200 : 3),
             Opacity = moving?.Opacity ?? 1f,
+            Standing = moving?.Standing ?? false,
             Location = onScreen ? "" : Game1.currentLocation.NameOrUniqueName
         };
         Follow();

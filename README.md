@@ -36,9 +36,10 @@ Add PNG, JPG or GIF files with **Add pictures** in the launcher, by dragging the
 them into `%APPDATA%\StardewValley\ValleyFinderPictures`. In game: **F7 > Pictures**.
 
 - **Stick on my screen** keeps it in place on the HUD, in every save.
-- **Place in the world** puts it on the map you're on, in this save. You can walk in front and behind.
+- **Place in the world** puts it on the map you're on, in this save. It lies flat, so you walk over it.
 - Left click drops it, the mouse wheel (or + / -) sizes it, right click cancels.
-- **Placed here** changes how solid it is, moves, resizes or removes it.
+- **Placed here** changes how solid it is, moves, resizes or removes it. **Walk over it / Stands up**
+  switches a world picture between lying flat and standing like an object you pass in front of and behind.
 
 Only you see them (not other players in co-op). Your save file isn't changed, and works as normal without the mod.
 GIFs are shown at up to 360 pixels and 120 frames.

@@ -17,6 +17,8 @@ public class Placed
     /// <summary>On screen: width in pixels. In the world: width in tiles.</summary>
     public float Size { get; set; }
     public float Opacity { get; set; } = 1f;
+    /// <summary>World pictures lie flat and are walked over, unless set to stand up like an object.</summary>
+    public bool Standing { get; set; }
     /// <summary>Which map it is on; empty for pictures stuck on the screen.</summary>
     public string Location { get; set; } = "";
 
@@ -286,19 +288,28 @@ public class Pictures
     public static void DrawOnScreen(SpriteBatch b, Picture picture, Placed placed)
         => b.Draw(picture.Frame(), ScreenBox(picture, placed), Color.White * placed.Opacity);
 
-    /// <summary>Drawn into the game's sorted layer, so the farmer can walk in front of and behind it.</summary>
+    // above the ground, soil, paths and rugs; below people, crops and objects
+    const float FloorDepth = 0.001f;
+
+    /// <summary>
+    /// Drawn into the game's sorted layer. A flat picture sits just above the ground, so everyone walks over it;
+    /// a standing one is sorted by its bottom edge, so people pass in front of and behind it.
+    /// </summary>
     public void DrawWorld(SpriteBatch b, Placed except = null)
     {
         var here = Game1.currentLocation?.NameOrUniqueName;
+        int order = 0;
         foreach (var placed in World)
         {
+            order++; // newer flat pictures lie on top of older ones
             if (placed.Location != here || placed == except) continue;
             var picture = Get(placed.File);
             if (picture == null) continue;
             var frame = picture.Frame();
             float scale = placed.Size * 64f / frame.Width;
             b.Draw(frame, Game1.GlobalToLocal(Game1.viewport, new Vector2(placed.X, placed.Y)), null, Color.White * placed.Opacity,
-                0f, new Vector2(frame.Width / 2f, frame.Height), scale, SpriteEffects.None, Math.Max(0f, placed.Y / 10000f));
+                0f, new Vector2(frame.Width / 2f, frame.Height), scale, SpriteEffects.None,
+                placed.Standing ? Math.Max(0f, placed.Y / 10000f) : FloorDepth + order * 0.000001f);
         }
     }
 }
