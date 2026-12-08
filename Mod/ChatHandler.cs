@@ -118,12 +118,12 @@ public class ChatHandler
         if (query.Length < 2) return null;
         var person = Finder.People(query).FirstOrDefault();
         if (person != null && Finder.Rank(person.Title, query) < 2) return person;
-        var ready = Finder.Ready(query).FirstOrDefault();
-        var item = Finder.Items(query, 50).FirstOrDefault(h => h.Location != null) ?? Finder.Items(query, 1).FirstOrDefault();
+        var items = Finder.Items(query, 50);
+        var item = items.FirstOrDefault(h => h.Location != null) ?? items.FirstOrDefault();
         if (item != null && Finder.Rank(item.Title[..item.Title.LastIndexOf(" x", StringComparison.Ordinal)], query) < 2) return item;
         var place = Finder.Places(query).FirstOrDefault();
         if (place != null && Finder.Rank(place.Title, query) < 2) return place;
-        return person ?? item ?? place ?? ready;
+        return person ?? item ?? place ?? Finder.Ready(query).FirstOrDefault();
     }
 
     static string Describe(Hit hit)

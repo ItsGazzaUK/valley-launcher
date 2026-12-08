@@ -22,6 +22,16 @@ public class ModConfig
     public bool ShowTodayWidget { get; set; } = true;
     public bool ShowPictures { get; set; } = true;
 
+    // boosts (off until turned on in the Boosts tab)
+    public bool BoostsEnabled { get; set; }
+    public bool EndlessEnergy { get; set; }
+    public bool NoDamage { get; set; }
+    public bool FreezeTime { get; set; }
+    public bool FastFeet { get; set; }
+    public bool BigMagnet { get; set; }
+    public bool LuckyCharm { get; set; }
+    public bool Fighter { get; set; }
+
     // Stardew's own interface (hex RRGGBB, empty = leave it as it is)
     public string GameMenuColour { get; set; } = "";
     public string GameHudColour { get; set; } = "";

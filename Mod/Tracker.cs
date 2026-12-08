@@ -13,6 +13,8 @@ public class Tracker
     Point? _pointAt;
     string _label = "";
     Dictionary<string, List<Way>> _graph;
+    // door and ladder tiles per map; reading every tile is slow, and a map object only changes if it's reloaded
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<xTile.Map, List<(int X, int Y, string Action)>> _tileActions = new();
 
     public bool Active => _target != null;
     public string Label => _label;
@@ -34,6 +36,35 @@ public class Tracker
 
     /// <summary>Doors and buildings can change overnight.</summary>
     public void NewDay() => _graph = null;
+
+    /// <summary>Read the maps ahead of time, so pointing at something is instant.</summary>
+    public void Warm()
+    {
+        foreach (var location in Finder.Locations())
+            if (location.map != null) TileActions(location);
+    }
+
+    List<(int X, int Y, string Action)> TileActions(GameLocation loc)
+    {
+        if (_tileActions.TryGetValue(loc.map, out var found)) return found;
+        found = new List<(int, int, string)>();
+        foreach (var (layerName, property) in new[] { ("Buildings", "Action"), ("Back", "TouchAction") })
+        {
+            var layer = loc.map.GetLayer(layerName);
+            if (layer == null) continue;
+            for (int x = 0; x < layer.LayerWidth; x++)
+                for (int y = 0; y < layer.LayerHeight; y++)
+                {
+                    if (layer.Tiles[x, y] == null) continue;
+                    var action = loc.doesTileHaveProperty(x, y, property, layerName);
+                    if (action != null && (action.Contains("Warp") || action is "EnterSewer" or "WizardHatch" or "SkullDoor" or "BusTicket" or "BoatTicket"
+                                           || action.StartsWith("SkullDoor") || action.StartsWith("WizardHatch")))
+                        found.Add((x, y, action));
+                }
+        }
+        _tileActions.AddOrUpdate(loc.map, found);
+        return found;
+    }
 
     public void Update()
     {
@@ -106,20 +137,8 @@ public class Tracker
                 }
 
             // doors and ladders that are tile actions rather than warps
-            var map = loc.map;
-            if (map != null)
-                foreach (var (layerName, property) in new[] { ("Buildings", "Action"), ("Back", "TouchAction") })
-                {
-                    var layer = map.GetLayer(layerName);
-                    if (layer == null) continue;
-                    for (int x = 0; x < layer.LayerWidth; x++)
-                        for (int y = 0; y < layer.LayerHeight; y++)
-                        {
-                            if (layer.Tiles[x, y] == null) continue;
-                            var action = loc.doesTileHaveProperty(x, y, property, layerName);
-                            if (action != null) Add(x, y, ActionTarget(action, names));
-                        }
-                }
+            if (loc.map != null)
+                foreach (var (x, y, action) in TileActions(loc)) Add(x, y, ActionTarget(action, names));
             graph[loc.NameOrUniqueName] = ways;
         }
         return _graph = graph;

@@ -48,6 +48,17 @@ public class Theme
 public static class Draw
 {
     static Texture2D _arrow;
+    // the same words are drawn every frame, so work them out once
+    static readonly Dictionary<SpriteFont, HashSet<char>> Glyphs = new();
+    static readonly Dictionary<(SpriteFont, string), string> Cleaned = new();
+    static readonly Dictionary<(string, int, float), string> Fitted = new();
+    static readonly Dictionary<(string, int, float), List<string>> Wrapped = new();
+
+    static void Remember<TKey, TValue>(Dictionary<TKey, TValue> cache, TKey key, TValue value)
+    {
+        if (cache.Count > 800) cache.Clear();
+        cache[key] = value;
+    }
 
     public static void Rect(SpriteBatch b, Rectangle r, Color c) => b.Draw(Game1.staminaRect, r, c);
 
@@ -71,28 +82,37 @@ public static class Draw
     {
         font ??= Game1.smallFont;
         if (string.IsNullOrEmpty(text)) return "";
-        var chars = font.Characters;
+        if (Cleaned.TryGetValue((font, text), out var done)) return done;
+        if (!Glyphs.TryGetValue(font, out var chars)) Glyphs[font] = chars = new HashSet<char>(font.Characters);
         var sb = new System.Text.StringBuilder(text.Length);
         foreach (var c in text)
             sb.Append(c == '\n' || chars.Contains(c) ? c : '?');
-        return sb.ToString();
+        var clean = sb.ToString();
+        Remember(Cleaned, (font, text), clean);
+        return clean;
     }
 
     /// <summary>Text cut with "..." to fit one line.</summary>
     public static void Line(SpriteBatch b, string text, Vector2 at, Color colour, int maxWidth, float scale = 1f)
     {
-        text = Clean(text);
         var font = Game1.smallFont;
-        if (font.MeasureString(text).X * scale > maxWidth)
+        var key = (text ?? "", maxWidth, scale);
+        if (!Fitted.TryGetValue(key, out var fit))
         {
-            while (text.Length > 1 && font.MeasureString(text + "...").X * scale > maxWidth) text = text[..^1];
-            text += "...";
+            fit = Clean(text);
+            if (font.MeasureString(fit).X * scale > maxWidth)
+            {
+                while (fit.Length > 1 && font.MeasureString(fit + "...").X * scale > maxWidth) fit = fit[..^1];
+                fit += "...";
+            }
+            Remember(Fitted, key, fit);
         }
-        b.DrawString(font, text, at, colour, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+        b.DrawString(font, fit, at, colour, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
     }
 
     public static List<string> Wrap(string text, int maxWidth, float scale = 1f)
     {
+        if (Wrapped.TryGetValue((text ?? "", maxWidth, scale), out var done)) return done;
         var lines = new List<string>();
         var current = "";
         foreach (var word in Clean(text).Split(' '))
@@ -106,6 +126,7 @@ public static class Draw
             else current = attempt;
         }
         if (current.Length > 0) lines.Add(current);
+        Remember(Wrapped, (text ?? "", maxWidth, scale), lines);
         return lines;
     }
 

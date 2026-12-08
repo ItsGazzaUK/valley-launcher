@@ -23,10 +23,11 @@ You need Stardew Valley 1.6 and [SMAPI](https://smapi.io) installed.
 - An arrow that leads you there door by door (**F9** turns it off)
 - Colour the game's own menus and HUD, or the finder window
 - Put your own pictures and animated GIFs on your screen or in the world
+- Boosts: more energy, health and backpack space, extra bags, money, an item spawner, skills and abilities
 - Twitch chat commands: `!where abigail` `!get pufferfish` `!gift sam` `!today` `!birthday` `!love` `!track linus`
 
 The finder unlocks once Twitch has connected (only a channel name is needed, no password; it only reads chat).
-Colours and pictures work without Twitch.
+Colours, pictures and boosts work without Twitch.
 
 ## Launcher
 - Switch mods on and off, add them from zips or folders, save profiles

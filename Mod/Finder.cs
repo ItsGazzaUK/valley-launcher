@@ -29,7 +29,15 @@ public static class Finder
     public static bool Match(string text, string query)
         => string.IsNullOrWhiteSpace(query) || Squash(text).Contains(Squash(query), StringComparison.OrdinalIgnoreCase);
 
-    static string Squash(string s) => new string((s ?? "").Where(char.IsLetterOrDigit).ToArray());
+    static readonly Dictionary<string, string> Squashed = new();
+
+    static string Squash(string s)
+    {
+        s ??= "";
+        if (Squashed.TryGetValue(s, out var done)) return done;
+        if (Squashed.Count > 20000) Squashed.Clear();
+        return Squashed[s] = new string(s.Where(char.IsLetterOrDigit).ToArray());
+    }
 
     /// <summary>Exact name first, then names starting with the query, then the rest.</summary>
     public static int Rank(string name, string query)
@@ -169,6 +177,9 @@ public static class Finder
 
         foreach (var item in Game1.player.Items) Add(item, "Your backpack", null, null);
 
+        for (int bag = 1; bag <= Boosts.Bags; bag++)
+            foreach (var item in Boosts.BagItems(bag)) Add(item, "Extra bag " + bag, null, null);
+
         var seenInventories = new HashSet<object>(ReferenceEqualityComparer.Instance);
         void AddChest(Chest chest, string where, GameLocation loc, Point? tile)
         {
@@ -226,7 +237,8 @@ public static class Finder
                 {
                     $"How many: {s.Count}",
                     "In: " + s.Where,
-                    s.Location == null ? "You are carrying it." : "At: " + At(s.Location, s.Tile)
+                    s.Location != null ? "At: " + At(s.Location, s.Tile)
+                        : s.Where == "Your backpack" ? "You are carrying it." : "Open it from the Boosts tab, under Backpack."
                 }
             })
             .ToList();

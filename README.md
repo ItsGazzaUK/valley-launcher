@@ -19,6 +19,7 @@ No password or token is needed: it only reads chat. It never posts in chat.
 | How to get | Shops, crops, fishing, forage, recipes, machines, mine tips |
 | Today | Date, weather, luck, birthdays, what's ready |
 | Twitch | Channel, chat settings, cooldown |
+| Boosts | Energy, health, backpack and bags, money, item spawner, skills, abilities |
 | Pictures | Your own images and GIFs, on screen or in the world |
 | Colours | **Game menus** and **Game HUD** colours, finder window looks, show/hide the on-screen boxes |
 
@@ -31,9 +32,28 @@ No password or token is needed: it only reads chat. It never posts in chat.
 **Original** puts it back. It works on top of interface packs. The game's files are never changed.
 A few small pieces (such as the portrait frame) and text colour stay as they were.
 
+## Boosts
+Press **TURN ON BOOSTS** first (Boosts tab; works without Twitch).
+
+| Page | What's there |
+|---|---|
+| Health & energy | +50 energy (up to +500), +25 health (up to +300), endless energy, health stays full, undo |
+| Backpack | +12 spaces up to the game's 36, and three extra bags of 36 each |
+| Money | +1,000 to +1,000,000, or type an amount; take 10,000 away |
+| Spawner | Any item in the game or from your mods, with amount and quality |
+| Skills | +1 level or max for each skill |
+| Abilities | Fast feet, item magnet, lucky charm, fighter, freeze time, water crops, pet animals, go home |
+
+Energy, health, spaces, bags, money, items and levels are **kept when you sleep**, and stay if the mod is removed.
+Skill levels can't be taken back. The on/off abilities stop when switched off.
+Bag contents are stored in the save but can only be opened with the mod installed: empty them before removing it.
+"Health stays full" can't save you from a single hit bigger than your whole health bar.
+
 ## Your pictures
 Add PNG, JPG or GIF files with **Add pictures** in the launcher, by dragging them onto it, or by dropping
 them into `%APPDATA%\StardewValley\ValleyFinderPictures`. In game: **F7 > Pictures**.
+**Add from my PC** picks them straight from your Desktop, Downloads or Pictures folder (it shows them on
+screen, so mind your stream).
 
 - **Stick on my screen** keeps it in place on the HUD, in every save.
 - **Place in the world** puts it on the map you're on, in this save. It lies flat, so you walk over it.

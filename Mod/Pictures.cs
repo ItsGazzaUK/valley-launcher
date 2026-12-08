@@ -73,8 +73,8 @@ public class Pictures
     const long MaxFileBytes = 40 * 1024 * 1024;
 
     readonly IMonitor _monitor;
-    readonly Dictionary<string, (DateTime Stamp, Picture Picture)> _full = new();
-    readonly Dictionary<string, (DateTime Stamp, Picture Picture)> _thumbs = new();
+    readonly Dictionary<string, Entry> _full = new();
+    readonly Dictionary<string, Entry> _thumbs = new();
     PictureLayout _layout = new();
 
     public string Folder { get; private set; }
@@ -109,12 +109,40 @@ public class Pictures
         catch (Exception ex) { _monitor.Log("Couldn't save picture positions: " + ex.Message, LogLevel.Warn); }
     }
 
+    public static bool IsPicture(string file) => Types.Contains(Path.GetExtension(file).ToLowerInvariant());
+
+    /// <summary>Copies a picture into the folder without overwriting anything; returns its name there.</summary>
+    public string Import(string source)
+    {
+        try
+        {
+            if (!IsPicture(source)) return null;
+            Directory.CreateDirectory(Folder);
+            var name = Path.GetFileNameWithoutExtension(source);
+            var type = Path.GetExtension(source);
+            var bytes = System.IO.File.ReadAllBytes(source);
+            var target = Path.Combine(Folder, name + type);
+            for (int i = 2; System.IO.File.Exists(target); i++)
+            {
+                if (bytes.AsSpan().SequenceEqual(System.IO.File.ReadAllBytes(target))) return Path.GetFileName(target);
+                target = Path.Combine(Folder, $"{name} {i}{type}");
+            }
+            System.IO.File.WriteAllBytes(target, bytes);
+            return Path.GetFileName(target);
+        }
+        catch (Exception ex)
+        {
+            _monitor.Log("Couldn't add that picture: " + ex.Message, LogLevel.Warn);
+            return null;
+        }
+    }
+
     public List<string> Files()
     {
         try
         {
             return Directory.EnumerateFiles(Folder)
-                .Where(f => Types.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .Where(IsPicture)
                 .Select(Path.GetFileName)
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -154,32 +182,118 @@ public class Pictures
     }
 
     // ---------------------------------------------------------------- loading
+    // Reading and unpacking an image happens on another thread; only the hand-over to the graphics card is
+    // done by the game, a few frames at a time, so a big GIF never freezes the screen.
 
-    public Picture Get(string file) => Cached(_full, file, false);
+    record Raw(int Width, int Height, List<byte[]> Frames, int[] Durations);
 
-    /// <summary>A small first frame for lists, so a folder of big GIFs opens quickly.</summary>
-    public Picture Thumb(string file) => Cached(_thumbs, file, true);
-
-    Picture Cached(Dictionary<string, (DateTime Stamp, Picture Picture)> cache, string file, bool thumb)
+    class Entry
     {
-        // only plain file names, so a hand-edited layout can't point outside the pictures folder
-        if (string.IsNullOrEmpty(file) || file != Path.GetFileName(file)) return null;
-        var path = Path.Combine(Folder, file);
-        if (!System.IO.File.Exists(path)) return null;
-        var stamp = System.IO.File.GetLastWriteTimeUtc(path);
-        if (cache.TryGetValue(path, out var entry))
-        {
-            if (entry.Stamp == stamp) return entry.Picture;
-            entry.Picture?.Dispose();
-        }
-        Picture picture = null;
-        try { picture = Decode(path, thumb ? ThumbSize : 0); }
-        catch (Exception ex) { _monitor.Log($"Couldn't open the picture \"{file}\": {ex.Message}", LogLevel.Warn); }
-        cache[path] = (stamp, picture); // a broken file is remembered too, so it isn't retried every frame
-        return picture;
+        public string Path;
+        public DateTime Stamp;
+        public long Checked;
+        public Task<Raw> Work;
+        public Texture2D[] Uploading;
+        public int Next;
+        public Picture Picture;
     }
 
-    static Picture Decode(string path, int thumb)
+    const int FramesPerTick = 3, RecheckMs = 2000;
+    static readonly SemaphoreSlim Decoders = new(2);
+    readonly List<Entry> _pending = new();
+
+    /// <summary>Only for the self-test: load completely before returning.</summary>
+    public bool WaitForLoads { get; set; }
+
+    /// <summary>The picture, or null while it is still loading or if it can't be opened.</summary>
+    public Picture Get(string file) => Cached(_full, InFolder(file), false);
+
+    /// <summary>A small first frame for lists, so a folder of big GIFs opens quickly.</summary>
+    public Picture Thumb(string file) => Cached(_thumbs, InFolder(file), true);
+
+    /// <summary>A small look at a picture that isn't in the folder yet.</summary>
+    public Picture Preview(string path) => Cached(_thumbs, path, true);
+
+    public bool Loading(string file)
+        => InFolder(file) is { } path && _full.TryGetValue(path, out var entry) && entry.Work != null;
+
+    // only plain file names, so a hand-edited layout can't point outside the pictures folder
+    string InFolder(string file)
+        => string.IsNullOrEmpty(file) || file != Path.GetFileName(file) ? null : Path.Combine(Folder, file);
+
+    Picture Cached(Dictionary<string, Entry> cache, string path, bool thumb)
+    {
+        if (path == null) return null;
+        long now = Environment.TickCount64;
+        if (cache.TryGetValue(path, out var entry))
+        {
+            // looking at the disk every frame is what makes games stutter
+            if (now - entry.Checked < RecheckMs) return entry.Picture;
+            entry.Checked = now;
+            if (System.IO.File.Exists(path) && System.IO.File.GetLastWriteTimeUtc(path) == entry.Stamp) return entry.Picture;
+            entry.Picture?.Dispose();
+            _pending.Remove(entry);
+            cache.Remove(path);
+        }
+        if (!System.IO.File.Exists(path)) return null;
+
+        entry = new Entry { Path = path, Stamp = System.IO.File.GetLastWriteTimeUtc(path), Checked = now };
+        int limit = thumb ? ThumbSize : 0;
+        entry.Work = Task.Run(() =>
+        {
+            Decoders.Wait();
+            try { return Decode(path, limit); }
+            finally { Decoders.Release(); }
+        });
+        cache[path] = entry;
+        _pending.Add(entry);
+        if (WaitForLoads)
+        {
+            try { entry.Work.Wait(); } catch (AggregateException) { }
+            while (_pending.Contains(entry)) Pump(int.MaxValue);
+        }
+        return entry.Picture;
+    }
+
+    /// <summary>Call every tick: hands finished images to the graphics card a little at a time.</summary>
+    public void Pump(int budget = FramesPerTick)
+    {
+        for (int i = 0; i < _pending.Count && budget > 0; i++)
+        {
+            var entry = _pending[i];
+            if (!entry.Work.IsCompleted) continue;
+            if (entry.Work.IsFaulted)
+            {
+                // a broken file stays in the cache, so it isn't retried every frame
+                _monitor.Log($"Couldn't open the picture \"{Path.GetFileName(entry.Path)}\": {entry.Work.Exception?.InnerException?.Message}", LogLevel.Warn);
+                entry.Work = null;
+                _pending.RemoveAt(i--);
+                continue;
+            }
+            var raw = entry.Work.Result;
+            entry.Uploading ??= new Texture2D[raw.Frames.Count];
+            while (entry.Next < raw.Frames.Count && budget > 0)
+            {
+                var texture = new Texture2D(Game1.graphics.GraphicsDevice, raw.Width, raw.Height);
+                texture.SetData(raw.Frames[entry.Next]);
+                entry.Uploading[entry.Next++] = texture;
+                budget--;
+            }
+            if (entry.Next < raw.Frames.Count) continue;
+            entry.Picture = new Picture { Frames = entry.Uploading, Durations = raw.Durations, Total = raw.Durations.Sum() };
+            entry.Work = null;
+            entry.Uploading = null;
+            _pending.RemoveAt(i--);
+        }
+    }
+
+    /// <summary>Start loading everything that is placed, so it's ready before you walk up to it.</summary>
+    public void Preload()
+    {
+        foreach (var placed in Screen.Concat(World).ToList()) Get(placed.File);
+    }
+
+    static Raw Decode(string path, int thumb)
     {
         if (new FileInfo(path).Length > MaxFileBytes) throw new InvalidDataException("the file is over 40 MB");
         using var stream = System.IO.File.OpenRead(path);
@@ -195,7 +309,7 @@ public class Pictures
 
         // very long GIFs keep every Nth frame and hold it for longer
         int step = (count + MaxFrames - 1) / MaxFrames;
-        var frames = new List<Texture2D>();
+        var frames = new List<byte[]>();
         var durations = new List<int>();
         var decoded = new Dictionary<int, SKBitmap>();
         try
@@ -227,7 +341,7 @@ public class Pictures
                 if (count > 1 && frameInfo[i].Duration <= 10) duration = 100; // what browsers do with "as fast as possible"
                 if (i % step == 0)
                 {
-                    frames.Add(ToTexture(bitmap, width, height));
+                    frames.Add(Shrink(bitmap, ref width, ref height));
                     durations.Add(duration);
                 }
                 else durations[^1] += duration;
@@ -246,7 +360,7 @@ public class Pictures
             foreach (var bitmap in decoded.Values) bitmap.Dispose();
         }
 
-        return new Picture { Frames = frames.ToArray(), Durations = durations.ToArray(), Total = durations.Sum() };
+        return new Raw(width, height, frames, durations.ToArray());
     }
 
     static void Buffer(SKBitmap from, SKBitmap to)
@@ -255,16 +369,12 @@ public class Pictures
         System.Runtime.InteropServices.Marshal.Copy(bytes, 0, to.GetPixels(), bytes.Length);
     }
 
-    static Texture2D ToTexture(SKBitmap bitmap, int width, int height)
+    /// <summary>The frame's pixels, scaled down to the size it will be kept at.</summary>
+    static byte[] Shrink(SKBitmap bitmap, ref int width, ref int height)
     {
-        SKBitmap small = null;
-        if (width != bitmap.Width || height != bitmap.Height)
-            small = bitmap.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul), SKFilterQuality.Medium);
-        var source = small ?? bitmap;
-        var texture = new Texture2D(Game1.graphics.GraphicsDevice, source.Width, source.Height);
-        texture.SetData(source.Bytes);
-        small?.Dispose();
-        return texture;
+        if (width == bitmap.Width && height == bitmap.Height) return bitmap.Bytes;
+        using var small = bitmap.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul), SKFilterQuality.Medium);
+        return small.Bytes;
     }
 
     // ---------------------------------------------------------------- drawing

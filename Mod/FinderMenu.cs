@@ -6,7 +6,9 @@ using StardewValley.Menus;
 
 namespace ValleyFinder;
 
-public enum Tab { People, Items, Ready, Places, HowTo, Today, Twitch, Pictures, Colours }
+public enum Tab { People, Items, Ready, Places, HowTo, Today, Twitch, Boosts, Pictures, Colours }
+
+public enum BoostPage { Body, Backpack, Money, Spawner, Skills, Abilities }
 
 public enum Paint { GameMenus, GameHud, Finder }
 
@@ -16,7 +18,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     static readonly (Tab Tab, string Label)[] Tabs =
     {
         (Tab.People, "People"), (Tab.Items, "My stuff"), (Tab.Ready, "Ready"), (Tab.Places, "Places"),
-        (Tab.HowTo, "How to get"), (Tab.Today, "Today"), (Tab.Twitch, "Twitch"), (Tab.Pictures, "Pictures"), (Tab.Colours, "Colours")
+        (Tab.HowTo, "How to get"), (Tab.Today, "Today"), (Tab.Twitch, "Twitch"), (Tab.Boosts, "Boosts"), (Tab.Pictures, "Pictures"), (Tab.Colours, "Colours")
     };
 
     static string _lastQuery = "";
@@ -173,6 +175,16 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     public void RecieveCommandInput(char command)
     {
         if (command != '\b') return;
+        if (BoostTyping(BoostPage.Money))
+        {
+            if (_money.Length > 0) _money = _money[..^1];
+            return;
+        }
+        if (BoostTyping(BoostPage.Spawner))
+        {
+            if (_spawnQuery.Length > 0) { _spawnQuery = _spawnQuery[..^1]; _scroll = 0; _spawns = null; }
+            return;
+        }
         if (_typingChannel && _tab == Tab.Twitch)
         {
             if (_channelText.Length > 0) _channelText = _channelText[..^1];
@@ -188,6 +200,17 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     {
         text = new string(text.Where(c => !char.IsControl(c)).ToArray());
         if (text.Length == 0) return;
+        if (BoostTyping(BoostPage.Money))
+        {
+            var digits = new string(text.Where(c => c >= '0' && c <= '9').ToArray());
+            if (_money.Length + digits.Length <= 8) _money += digits;
+            return;
+        }
+        if (BoostTyping(BoostPage.Spawner))
+        {
+            if (_spawnQuery.Length + text.Length <= 40) { _spawnQuery += text; _scroll = 0; _spawns = null; }
+            return;
+        }
         if (_typingChannel && _tab == Tab.Twitch)
         {
             if (_channelText.Length + text.Length <= 60) _channelText += text;
@@ -205,6 +228,8 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         if (key == Keys.Escape) { exitThisMenu(); return; }
         if (key == Keys.Enter)
         {
+            if (BoostTyping(BoostPage.Money)) { AddTypedMoney(); return; }
+            if (BoostTyping(BoostPage.Spawner)) { Spawn(); return; }
             if (_tab == Tab.Twitch && _typingChannel) Connect();
             else if (_selected?.CanTrack == true) Go(_selected);
         }
@@ -232,7 +257,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     }
 
     /// <summary>Tabs that work before Twitch is connected.</summary>
-    static bool Free(Tab tab) => tab is Tab.Twitch or Tab.Pictures or Tab.Colours;
+    static bool Free(Tab tab) => tab is Tab.Twitch or Tab.Boosts or Tab.Pictures or Tab.Colours;
 
     public override void receiveScrollWheelAction(int direction)
     {
@@ -302,6 +327,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         if (_tab == Tab.Twitch) DrawTwitch(b, body);
         else if (_tab == Tab.Colours) DrawColours(b, body);
         else if (_tab == Tab.Pictures) DrawPictures(b, body);
+        else if (_tab == Tab.Boosts) DrawBoosts(b, body);
         else if (_tab == Tab.Today) DrawToday(b, body);
         else DrawSearch(b, body);
 
@@ -454,6 +480,26 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     List<string> _files = new();
     string _file;
     bool _showPlaced;
+    bool _browsing;
+    bool _browseAllowed;
+    List<string> _onPc = new();
+
+    static List<string> PicturesOnThisPc()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var folders = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Path.Combine(profile, "Downloads"),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
+        };
+        var files = new List<FileInfo>();
+        foreach (var folder in folders.Where(f => !string.IsNullOrEmpty(f) && Directory.Exists(f)).Distinct())
+        {
+            try { files.AddRange(new DirectoryInfo(folder).EnumerateFiles().Where(f => Pictures.IsPicture(f.Name))); }
+            catch (Exception) { /* a folder Windows won't let us read is just left out */ }
+        }
+        return files.OrderByDescending(f => f.LastWriteTimeUtc).Take(200).Select(f => f.FullName).ToList();
+    }
 
     void StartPlacing(string file, bool onScreen, Placed moving = null)
     {
@@ -478,8 +524,10 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         int x = body.X + 4, y = body.Y;
         int half = (body.Width - 14) / 2;
         var placed = _mod.Pictures.Here().ToList();
-        Add(b, new Rectangle(x, y, half, 44), "My pictures", () => { _showPlaced = false; _scroll = 0; }, !_showPlaced);
-        Add(b, new Rectangle(x + half + 6, y, half, 44), $"Placed here ({placed.Count})", () => { _showPlaced = true; _scroll = 0; }, _showPlaced);
+        int part = (body.Width - 20) / 3;
+        Add(b, new Rectangle(x, y, part, 44), "My pictures", () => { _showPlaced = _browsing = false; _scroll = 0; }, !_showPlaced && !_browsing);
+        Add(b, new Rectangle(x + part + 6, y, part, 44), "Add from my PC", () => { _browsing = true; _showPlaced = false; _scroll = 0; }, _browsing);
+        Add(b, new Rectangle(x + 2 * (part + 6), y, part, 44), $"Placed here ({placed.Count})", () => { _showPlaced = true; _browsing = false; _scroll = 0; }, _showPlaced);
         y += 56;
 
         int footer = body.Bottom - 44;
@@ -489,8 +537,301 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         Add(b, new Rectangle(x + 2 * (third + 6), footer, third, 42), "Show pictures: " + OnOff(Config.ShowPictures), () => Config.ShowPictures = !Config.ShowPictures);
 
         var area = new Rectangle(body.X, y, body.Width, footer - y - 10);
-        if (_showPlaced) DrawPlaced(b, area, placed);
+        if (_browsing) DrawBrowse(b, area);
+        else if (_showPlaced) DrawPlaced(b, area, placed);
         else DrawMyPictures(b, area);
+    }
+
+    /// <summary>Pictures from the desktop, Downloads and Pictures folders, newest first.</summary>
+    void DrawBrowse(SpriteBatch b, Rectangle area)
+    {
+        if (!_browseAllowed)
+        {
+            Text(b, "This lists pictures from your Desktop, Downloads and Pictures folders.", area.X + 4, area.Y + 4, null, area.Width);
+            Text(b, "If you are live, your viewers will see them.", area.X + 4, area.Y + 36, T.Accent, area.Width);
+            Add(b, new Rectangle(area.X + 4, area.Y + 84, 340, 46), "SHOW MY PICTURES", () => { _browseAllowed = true; _onPc = PicturesOnThisPc(); _scroll = 0; }, true);
+            return;
+        }
+        if (_onPc.Count == 0)
+        {
+            Text(b, "No pictures found in those folders.", area.X + 4, area.Y + 4, T.Faded, area.Width);
+            return;
+        }
+        const int columns = 5, cellHeight = 132;
+        int cell = area.Width / columns;
+        int rows = Math.Max(1, (area.Height - 26) / cellHeight);
+        int lines = (_onPc.Count + columns - 1) / columns;
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, lines - rows));
+        for (int i = 0; i < rows * columns; i++)
+        {
+            int index = _scroll * columns + i;
+            if (index >= _onPc.Count) break;
+            var path = _onPc[index];
+            var box = new Rectangle(area.X + i % columns * cell, area.Y + i / columns * cellHeight, cell - 8, cellHeight - 8);
+            bool hover = box.Contains(Game1.getMouseX(), Game1.getMouseY());
+            ValleyFinder.Draw.Rect(b, box, hover ? Color.Lerp(T.Soft, T.Accent, 0.4f) : T.Soft);
+            DrawThumb(b, _mod.Pictures.Preview(path), new Rectangle(box.X + 8, box.Y + 6, box.Width - 16, box.Height - 36));
+            Text(b, Path.GetFileName(path), box.X + 6, box.Bottom - 24, T.Faded, box.Width - 10, 0.65f);
+            _buttons.Add((box, () => Bring(path)));
+        }
+        Text(b, $"Click one to add it. {_onPc.Count} found, mouse wheel scrolls.", area.X, area.Bottom - 22, T.Faded, area.Width, 0.7f);
+    }
+
+    void Bring(string path)
+    {
+        var name = _mod.Pictures.Import(path);
+        if (name == null) { Game1.playSound("cancel"); return; }
+        _files = _mod.Pictures.Files();
+        _file = name;
+        _browsing = false;
+        _scroll = Math.Max(0, _files.IndexOf(name) - 3);
+        Game1.playSound("coin");
+    }
+
+    // ---------------------------------------------------------------- boosts
+
+    static BoostPage _boostPage = BoostPage.Body;
+    string _boostNote = "";
+
+    void Note(bool worked, string yes, string no)
+    {
+        _boostNote = worked ? yes : no;
+        Game1.playSound(worked ? "reward" : "cancel");
+    }
+
+    void DrawBoosts(SpriteBatch b, Rectangle body)
+    {
+        int x = body.X + 4, y = body.Y;
+        if (!StardewModdingAPI.Context.IsWorldReady) return;
+        if (!Config.BoostsEnabled)
+        {
+            Text(b, "Boosts make your farmer stronger: more energy, health, space, skills and abilities.", x, y, null, body.Width);
+            Text(b, "Bigger numbers, money and levels are saved with your game when you sleep.", x, y + 34, T.Accent, body.Width);
+            Add(b, new Rectangle(x, y + 84, 340, 46), "TURN ON BOOSTS", () => { Config.BoostsEnabled = true; _mod.SaveConfig(); }, true);
+            return;
+        }
+
+        string[] names = { "Health & energy", "Backpack", "Money", "Spawner", "Skills", "Abilities" };
+        int each = (body.Width - 38) / names.Length;
+        for (int i = 0; i < names.Length; i++)
+        {
+            var page = (BoostPage)i;
+            Add(b, new Rectangle(x + i * (each + 6), y, each, 44), names[i], () => { _boostPage = page; _boostNote = ""; _scroll = 0; }, _boostPage == page);
+        }
+        y += 60;
+
+        if (_boostPage == BoostPage.Body) DrawBodyBoosts(b, body, y);
+        else if (_boostPage == BoostPage.Backpack) DrawBackpackBoosts(b, body, y);
+        else if (_boostPage == BoostPage.Money) DrawMoneyBoosts(b, body, y);
+        else if (_boostPage == BoostPage.Spawner) DrawSpawner(b, body, y);
+        else if (_boostPage == BoostPage.Skills) DrawSkillBoosts(b, body, y);
+        else DrawAbilityBoosts(b, body, y);
+
+        Text(b, _boostNote, x, body.Bottom - 78, T.Accent, body.Width, 0.85f);
+        int half = (body.Width - 14) / 2;
+        Add(b, new Rectangle(x, body.Bottom - 44, half, 42), "Turn boosts off", () =>
+        {
+            Config.BoostsEnabled = false;
+            _mod.Boosts.Update();
+            _mod.SaveConfig();
+        });
+        Add(b, new Rectangle(x + half + 6, body.Bottom - 44, half, 42), "Refill energy and health", () => { _mod.Boosts.Refill(); Note(true, "Topped up.", ""); });
+    }
+
+    void DrawBodyBoosts(SpriteBatch b, Rectangle body, int y)
+    {
+        int x = body.X + 4;
+        int half = (body.Width - 14) / 2;
+        var boosts = _mod.Boosts;
+        var me = Game1.player;
+        Text(b, $"Energy: {(int)me.Stamina} / {me.MaxStamina}   (+{boosts.AddedEnergy} from here)", x, y, null, half);
+        Text(b, $"Health: {me.health} / {me.maxHealth}   (+{boosts.AddedHealth} from here)", x + half + 6, y, null, half);
+        y += 38;
+        Add(b, new Rectangle(x, y, half, 48), $"+{Boosts.EnergyStep} max energy", () =>
+            Note(boosts.MoreEnergy(), "More energy!", $"That's the limit (+{Boosts.EnergyLimit})."), false, true);
+        Add(b, new Rectangle(x + half + 6, y, half, 48), $"+{Boosts.HealthStep} max health", () =>
+            Note(boosts.MoreHealth(), "More health!", $"That's the limit (+{Boosts.HealthLimit})."));
+        y += 58;
+        Add(b, new Rectangle(x, y, half, 42), "Endless energy: " + OnOff(Config.EndlessEnergy), () => Config.EndlessEnergy = !Config.EndlessEnergy, Config.EndlessEnergy);
+        Add(b, new Rectangle(x + half + 6, y, half, 42), "Health stays full: " + OnOff(Config.NoDamage), () => Config.NoDamage = !Config.NoDamage, Config.NoDamage);
+        y += 52;
+        Add(b, new Rectangle(x, y, body.Width - 8, 42), "Take the extra energy and health off again", () => { boosts.UndoExtra(); Note(true, "Back to what you earned in the game.", ""); });
+    }
+
+    void DrawBackpackBoosts(SpriteBatch b, Rectangle body, int y)
+    {
+        int x = body.X + 4;
+        var me = Game1.player;
+        Text(b, $"Your backpack holds {me.MaxItems} (the game's most is 36).", x, y, null, body.Width);
+        y += 36;
+        Add(b, new Rectangle(x, y, 420, 46), "+12 backpack spaces", () =>
+            Note(_mod.Boosts.BiggerBackpack(), "Bigger backpack!", "Your backpack is already the biggest."), false, me.MaxItems < 36);
+        y += 66;
+        Text(b, "Extra bags: carry three more chests' worth with you.", x, y, T.Accent, body.Width);
+        y += 36;
+        int third = (body.Width - 20) / 3;
+        for (int i = 1; i <= Boosts.Bags; i++)
+        {
+            int bag = i;
+            Add(b, new Rectangle(x + (i - 1) * (third + 6), y, third, 56), $"Open bag {bag}  ({Boosts.BagCount(bag)}/36)", () =>
+            {
+                exitThisMenu(false);
+                _mod.Boosts.OpenBag(bag);
+            }, true);
+        }
+        y += 70;
+        Text(b, "Bag contents are saved when you sleep, and show up under My stuff.", x, y, T.Faded, body.Width, 0.8f);
+    }
+
+    // ---------------------------------------------------------------- money
+
+    string _money = "";
+
+    bool BoostTyping(BoostPage page) => _tab == Tab.Boosts && Config.BoostsEnabled && _boostPage == page;
+
+    void GiveMoney(int amount)
+    {
+        _mod.Boosts.AddMoney(amount);
+        Note(true, $"You now have {Game1.player.Money:N0}g.", "");
+        Game1.playSound("purchase");
+    }
+
+    void AddTypedMoney()
+    {
+        if (int.TryParse(_money, out int amount) && amount > 0) { GiveMoney(amount); _money = ""; }
+        else Note(false, "", "Type a number first.");
+    }
+
+    void DrawMoneyBoosts(SpriteBatch b, Rectangle body, int y)
+    {
+        int x = body.X + 4;
+        Text(b, $"You have {Game1.player.Money:N0}g", x, y, T.Accent, body.Width);
+        y += 38;
+        int quarter = (body.Width - 26) / 4;
+        int[] amounts = { 1_000, 10_000, 100_000, 1_000_000 };
+        for (int i = 0; i < amounts.Length; i++)
+        {
+            int amount = amounts[i];
+            Add(b, new Rectangle(x + i * (quarter + 6), y, quarter, 54), $"+{amount:N0}g", () => GiveMoney(amount), false);
+        }
+        y += 74;
+        Text(b, "Or type any amount", x, y, T.Faded, body.Width, 0.85f);
+        y += 30;
+        var box = new Rectangle(x, y, 320, 46);
+        ValleyFinder.Draw.Rect(b, box, T.Soft);
+        ValleyFinder.Draw.Border(b, box, T.Accent, 2);
+        bool caret = Game1.currentGameTime.TotalGameTime.Milliseconds < 500;
+        Text(b, _money + (caret ? "|" : ""), box.X + 12, box.Y + 10, null, box.Width - 20);
+        Add(b, new Rectangle(box.Right + 12, y, 220, 46), "Add that much", AddTypedMoney, true);
+        y += 60;
+        Add(b, new Rectangle(x, y, 320, 42), "Take away 10,000g", () => GiveMoney(-10_000));
+    }
+
+    // ---------------------------------------------------------------- spawner
+
+    static string _spawnQuery = "";
+    static Spawner.Entry _spawnPick;
+    static int _spawnAmount = 1;
+    static int _spawnQuality;
+    List<Spawner.Entry> _spawns;
+
+    void Spawn()
+    {
+        if (_spawnPick == null) { Note(false, "", "Pick an item first."); return; }
+        _boostNote = Spawner.Give(_spawnPick, _spawnAmount, Spawner.Qualities[_spawnQuality].Value);
+        Game1.playSound("coin");
+    }
+
+    void DrawSpawner(SpriteBatch b, Rectangle body, int y)
+    {
+        _spawns ??= Spawner.Search(_spawnQuery);
+        if (_spawnPick == null || !_spawns.Contains(_spawnPick)) _spawnPick = _spawns.FirstOrDefault();
+
+        var search = new Rectangle(body.X, y, body.Width, 42);
+        ValleyFinder.Draw.Rect(b, search, T.Soft);
+        ValleyFinder.Draw.Border(b, search, T.Accent, 2);
+        bool caret = Game1.currentGameTime.TotalGameTime.Milliseconds < 500;
+        if (_spawnQuery.Length == 0) Text(b, "Type the name of anything..." + (caret ? " |" : ""), search.X + 14, search.Y + 8, T.Faded);
+        else Text(b, _spawnQuery + (caret ? "|" : ""), search.X + 14, search.Y + 8, null, search.Width - 30);
+        y += 50;
+
+        int bottom = body.Bottom - 84;
+        int listWidth = (int)(body.Width * 0.52f);
+        const int row = 46;
+        int visible = Math.Max(1, (bottom - y) / row);
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, _spawns.Count - visible));
+        for (int i = 0; i < visible && i + _scroll < _spawns.Count; i++)
+        {
+            var entry = _spawns[i + _scroll];
+            var box = new Rectangle(body.X, y + i * row, listWidth, row - 4);
+            ValleyFinder.Draw.Rect(b, box, entry == _spawnPick ? Color.Lerp(T.Soft, T.Accent, 0.4f) : T.Soft);
+            ValleyFinder.Draw.Item(b, entry.Id, new Rectangle(box.X + 8, box.Y + 3, 36, 36));
+            Text(b, entry.Name, box.X + 54, box.Y + 8, null, box.Width - 230, 0.85f);
+            Text(b, entry.Kind, box.Right - 170, box.Y + 11, T.Faded, 164, 0.65f);
+            _buttons.Add((box, () => _spawnPick = entry));
+        }
+        if (_spawns.Count == 0) Text(b, "Nothing by that name.", body.X + 8, y + 8, T.Faded);
+
+        var side = new Rectangle(body.X + listWidth + 16, y, body.Width - listWidth - 16, bottom - y);
+        ValleyFinder.Draw.Rect(b, side, T.Soft);
+        if (_spawnPick == null) return;
+        ValleyFinder.Draw.Item(b, _spawnPick.Id, new Rectangle(side.X + 12, side.Y + 10, 64, 64));
+        Text(b, _spawnPick.Name, side.X + 88, side.Y + 18, T.Accent, side.Width - 96);
+        Text(b, _spawnPick.Kind, side.X + 88, side.Y + 48, T.Faded, side.Width - 96, 0.75f);
+
+        int sy = side.Y + 86;
+        Add(b, new Rectangle(side.X + 12, sy, side.Width - 24, 40), $"How many: {_spawnAmount}", () =>
+            _spawnAmount = Spawner.Amounts[(Array.IndexOf(Spawner.Amounts, _spawnAmount) + 1) % Spawner.Amounts.Length]);
+        sy += 46;
+        if (_spawnPick.HasQuality)
+        {
+            Add(b, new Rectangle(side.X + 12, sy, side.Width - 24, 40), "Quality: " + Spawner.Qualities[_spawnQuality].Name,
+                () => _spawnQuality = (_spawnQuality + 1) % Spawner.Qualities.Length);
+        }
+        Add(b, new Rectangle(side.X + 12, side.Bottom - 52, side.Width - 24, 44), "SPAWN IT", Spawn, true);
+    }
+
+    void DrawSkillBoosts(SpriteBatch b, Rectangle body, int y)
+    {
+        int x = body.X + 4;
+        for (int skill = 0; skill < Boosts.SkillNames.Length; skill++)
+        {
+            int which = skill;
+            int level = Boosts.SkillLevel(which);
+            Text(b, Boosts.SkillNames[which], x, y + 8, null, 150);
+            for (int i = 0; i < 10; i++)
+                ValleyFinder.Draw.Rect(b, new Rectangle(x + 170 + i * 30, y + 8, 24, 24), i < level ? T.Accent : T.Soft);
+            Text(b, level.ToString(), x + 486, y + 8);
+            Add(b, new Rectangle(body.Right - 330, y, 160, 40), "+1 level", () =>
+                Note(_mod.Boosts.LevelUp(which), $"{Boosts.SkillNames[which]} is now {Boosts.SkillLevel(which)}.", "Already at 10."), false, level < 10);
+            Add(b, new Rectangle(body.Right - 164, y, 160, 40), "Max", () =>
+            {
+                bool any = false;
+                while (_mod.Boosts.LevelUp(which)) any = true;
+                Note(any, $"{Boosts.SkillNames[which]} maxed.", "Already at 10.");
+            }, false, level < 10);
+            y += 46;
+        }
+        Text(b, "Levels can't be taken back. Recipes and profession choices appear after you sleep.", x, y + 6, T.Faded, body.Width, 0.75f);
+    }
+
+    void DrawAbilityBoosts(SpriteBatch b, Rectangle body, int y)
+    {
+        int x = body.X + 4;
+        int half = (body.Width - 14) / 2;
+        void Toggle(int column, int row, string label, bool on, Action flip)
+            => Add(b, new Rectangle(x + column * (half + 6), y + row * 50, half, 44), $"{label}: {OnOff(on)}", flip, on);
+        Toggle(0, 0, "Fast feet", Config.FastFeet, () => Config.FastFeet = !Config.FastFeet);
+        Toggle(1, 0, "Big item magnet", Config.BigMagnet, () => Config.BigMagnet = !Config.BigMagnet);
+        Toggle(0, 1, "Lucky charm", Config.LuckyCharm, () => Config.LuckyCharm = !Config.LuckyCharm);
+        Toggle(1, 1, "Fighter (+50% hit, +10 defence)", Config.Fighter, () => Config.Fighter = !Config.Fighter);
+        Toggle(0, 2, "Freeze time", Config.FreezeTime, () => Config.FreezeTime = !Config.FreezeTime);
+
+        void Do(int column, int row, string label, Action action)
+            => Add(b, new Rectangle(x + column * (half + 6), y + 168 + row * 50, half, 44), label, action);
+        Do(0, 0, "Water all my crops", () => Note(true, $"Watered {_mod.Boosts.WaterCrops()} crops.", ""));
+        Do(1, 0, "Pet all my animals", () => Note(true, $"Petted {_mod.Boosts.PetAnimals()} animals.", ""));
+        Do(0, 1, "Take me home", () => { exitThisMenu(false); _mod.Boosts.GoHome(); });
     }
 
     void DrawThumb(SpriteBatch b, Picture picture, Rectangle box)
@@ -535,7 +876,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         var picture = _mod.Pictures.Get(_file);
         var preview = new Rectangle(side.X + 14, side.Y + 14, side.Width - 28, side.Height - 138);
         DrawThumb(b, picture, preview);
-        Text(b, picture == null ? "This file couldn't be opened." : _file + (picture.Animated ? "  (animated)" : ""),
+        Text(b, picture != null ? _file + (picture.Animated ? "  (animated)" : "") : _mod.Pictures.Loading(_file) ? "Loading..." : "This file couldn't be opened.",
             side.X + 14, side.Bottom - 116, T.Faded, side.Width - 28, 0.75f);
         if (picture == null) return;
         var chosen = _file;

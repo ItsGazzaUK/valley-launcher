@@ -25,6 +25,7 @@ public partial class ModEntry
         Directory.CreateDirectory(_out);
         // never the player's real pictures
         Pictures.Use(Path.Combine(_out, "pictures"));
+        Pictures.WaitForLoads = Environment.GetEnvironmentVariable("VALLEYFINDER_PERF") != "1";
         Helper.Events.GameLoop.UpdateTicked += SelfTestTick;
     }
 
@@ -58,7 +59,7 @@ public partial class ModEntry
             case 1:
                 if (!Context.IsWorldReady || _ticks < 300) return;
                 Game1.options.pauseWhenOutOfFocus = false;
-                _steps = Steps();
+                _steps = Environment.GetEnvironmentVariable("VALLEYFINDER_PERF") == "1" ? PerfSteps() : Steps();
                 _stage = 2;
                 _ticks = 0;
                 break;
@@ -316,6 +317,169 @@ public partial class ModEntry
             m.exitThisMenu(false);
         });
         steps.Add(() => { foreach (var item in Pictures.Here().ToList()) Pictures.Remove(item); });
+
+        // ---- boosts (the save is never written: the test doesn't sleep)
+        void Page(string name, BoostPage page)
+        {
+            steps.Add(() =>
+            {
+                var m = new FinderMenu(this, Tab.Boosts);
+                Game1.activeClickableMenu = m;
+            });
+            steps.Add(() =>
+            {
+                var m = (FinderMenu)Game1.activeClickableMenu;
+                int each = (m.width - 40 - 38) / 6;
+                m.receiveLeftClick(m.xPositionOnScreen + 24 + (int)page * (each + 6) + each / 2, m.yPositionOnScreen + 140);
+            });
+            steps.Add(() => { var m = (FinderMenu)Game1.activeClickableMenu; Render(name, m); m.exitThisMenu(false); });
+        }
+        steps.Add(() =>
+        {
+            var me = Game1.player;
+            Config.BoostsEnabled = false;
+            Config.EndlessEnergy = true;
+            me.Stamina = 10;
+            Boosts.Update();
+            Log($"boosts off changes nothing: stamina={me.Stamina}");
+            Config.BoostsEnabled = true;
+            Boosts.Update();
+            Log($"endless energy: {me.Stamina}/{me.MaxStamina}");
+            Config.EndlessEnergy = false;
+            int energy = me.MaxStamina, health = me.maxHealth;
+            Boosts.MoreEnergy(); Boosts.MoreEnergy(); Boosts.MoreHealth();
+            Log($"energy {energy}->{me.MaxStamina} health {health}->{me.maxHealth}");
+            for (int i = 0; i < 20; i++) { Boosts.MoreEnergy(); Boosts.MoreHealth(); }
+            Log($"limits: +{Boosts.AddedEnergy} +{Boosts.AddedHealth}");
+            Boosts.UndoExtra();
+            Log($"undo restores exactly: {me.MaxStamina == energy && me.maxHealth == health}");
+
+            int space = me.MaxItems;
+            while (Boosts.BiggerBackpack()) { }
+            Log($"backpack {space}->{me.MaxItems} slots={me.Items.Count}");
+
+            int bagsBefore = me.team.globalInventories.Count();
+            Finder.Items("");
+            Log($"searching creates no bags: {me.team.globalInventories.Count() == bagsBefore}");
+            int money = me.Money;
+            Boosts.AddMoney(10000);
+            Log($"money +{me.Money - money}");
+            Log($"watered {Boosts.WaterCrops()} then {Boosts.WaterCrops()}; petted {Boosts.PetAnimals()} then {Boosts.PetAnimals()}");
+        });
+        steps.Add(() => Boosts.OpenBag(1));
+        steps.Add(() =>
+        {
+            var bag = Game1.activeClickableMenu as ItemGrabMenu;
+            Log($"bag opens: {bag != null}");
+            if (bag == null) return;
+            // click the first thing in the backpack to move it into the bag, then click it back
+            var mine = Game1.player.Items.First(i => i != null);
+            string name = mine.Name;
+            var slot = bag.inventory.inventory[Game1.player.Items.IndexOf(mine)].bounds.Center;
+            bag.receiveLeftClick(slot.X, slot.Y);
+            Log($"put '{name}' in: bag holds {Boosts.BagCount(1)} backpack has it={Game1.player.Items.Any(i => i?.Name == name)}");
+            bag = (ItemGrabMenu)Game1.activeClickableMenu;
+            RenderGame("40-bag", true);
+            Log("found in search: " + string.Join(" | ", Finder.Items(name).Where(h => h.Sub.StartsWith("Extra bag")).Select(h => h.Title + " [" + h.Sub + "]")));
+            var inside = bag.ItemsToGrabMenu.inventory[0].bounds.Center;
+            bag.receiveLeftClick(inside.X, inside.Y);
+            Log($"took it back: bag holds {Boosts.BagCount(1)} backpack has it={Game1.player.Items.Any(i => i?.Name == name)}");
+            Game1.activeClickableMenu.exitThisMenu(false);
+        });
+        steps.Add(() =>
+        {
+            for (int skill = 0; skill < 5; skill++)
+            {
+                int before = Boosts.SkillLevel(skill);
+                bool up = Boosts.LevelUp(skill);
+                Log($"{Boosts.SkillNames[skill]}: {before}->{Boosts.SkillLevel(skill)} ({up})");
+            }
+            while (Boosts.LevelUp(0)) { }
+            Log($"max farming={Boosts.SkillLevel(0)} level-up screens waiting={Game1.player.newLevels.Count}");
+        });
+        float speed = 0;
+        steps.Add(() =>
+        {
+            speed = Game1.player.getMovementSpeed();
+            Config.FastFeet = Config.BigMagnet = Config.LuckyCharm = Config.Fighter = Config.FreezeTime = true;
+        });
+        steps.Add(() => Log($"abilities: speed {speed:0.0}->{Game1.player.getMovementSpeed():0.0} magnet={Game1.player.GetAppliedMagneticRadius()} luck={Game1.player.LuckLevel} hit=+{Game1.player.buffs.AttackMultiplier:0.0} defence={Game1.player.buffs.Defense} time={Game1.timeOfDay} interval={Game1.gameTimeInterval} timePasses={Game1.shouldTimePass()}"));
+        steps.Add(() => Config.FastFeet = Config.BigMagnet = Config.LuckyCharm = Config.Fighter = Config.FreezeTime = false);
+        steps.Add(() => Log($"abilities off: speed={Game1.player.getMovementSpeed():0.0} magnet={Game1.player.GetAppliedMagneticRadius()} luck={Game1.player.LuckLevel} interval={Game1.gameTimeInterval} timePasses={Game1.shouldTimePass()} hit=+{Game1.player.buffs.AttackMultiplier:0.0} defence={Game1.player.buffs.Defense}"));
+        steps.Add(() => { });
+        steps.Add(() => Log($"later: time={Game1.timeOfDay} interval={Game1.gameTimeInterval} active={Game1.game1.IsActive} animals={Finder.Locations().Sum(l => l.animals.Count())}"));
+        // money typed in, and the spawner searched and used through the menu
+        steps.Add(() => Game1.activeClickableMenu = new FinderMenu(this, Tab.Boosts));
+        void ClickPage(BoostPage page)
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            int each = (m.width - 40 - 38) / 6;
+            m.receiveLeftClick(m.xPositionOnScreen + 24 + (int)page * (each + 6) + each / 2, m.yPositionOnScreen + 140);
+        }
+        void Type(string text) { foreach (var c in text) Game1.keyboardDispatcher.Subscriber.RecieveTextInput(c); }
+        steps.Add(() =>
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            ClickPage(BoostPage.Money);
+            int before = Game1.player.Money;
+            Type("12x3 45");
+            m.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Enter);
+            Log($"typed money (digits only): +{Game1.player.Money - before}");
+            Boosts.AddMoney(int.MaxValue);
+            Log($"money ceiling: {Game1.player.Money}");
+            Boosts.AddMoney(-int.MaxValue);
+            Log($"money floor: {Game1.player.Money}");
+        });
+        steps.Add(() => { var m = (FinderMenu)Game1.activeClickableMenu; Render("46-money", m); ClickPage(BoostPage.Spawner); Type("diamond"); });
+        steps.Add(() =>
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            int had = Game1.player.Items.CountId("(O)72");
+            m.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Enter);
+            Log($"spawn from menu: diamonds {had}->{Game1.player.Items.CountId("(O)72")} menuOpen={Game1.activeClickableMenu == m}");
+            Render("47-spawner", m);
+            m.exitThisMenu(false);
+        });
+        steps.Add(() =>
+        {
+            foreach (var name in new[] { "Stone", "Wood", "Parsnip", "Galaxy Sword", "Keg", "Prismatic Shard" })
+            {
+                var entry = Spawner.Search(name).First();
+                Log($"spawn {name}: {entry.Id} {entry.Kind} quality={entry.HasQuality} -> {Spawner.Give(entry, name == "Galaxy Sword" ? 999 : 5, 4)}");
+            }
+            // everything in the list must be creatable
+            var bad = new List<string>();
+            var all = Spawner.Search("");
+            foreach (var entry in all)
+                try { if (ItemRegistry.Create(entry.Id, 1, 0, allowNull: true) == null) bad.Add(entry.Id); }
+                catch (Exception ex) { bad.Add(entry.Id + " " + ex.GetType().Name); }
+            Log($"spawner lists {all.Count} items; can't be made: {bad.Count} {string.Join(", ", bad.Take(8))}");
+        });
+        Page("41-boost-body", BoostPage.Body);
+        Page("42-boost-backpack", BoostPage.Backpack);
+        Page("43-boost-skills", BoostPage.Skills);
+        Page("44-boost-abilities", BoostPage.Abilities);
+        steps.Add(() => { Boosts.GoHome(); });
+        steps.Add(() => { });
+        steps.Add(() => Log("home: " + Game1.currentLocation.NameOrUniqueName));
+
+        // ---- adding a picture from elsewhere on the PC (a test folder stands in)
+        steps.Add(() =>
+        {
+            var outside = Path.Combine(_out, "elsewhere");
+            Directory.CreateDirectory(outside);
+            File.Copy(Path.Combine(Pictures.Folder, "badge.png"), Path.Combine(outside, "badge.png"), true);
+            File.Copy(Path.Combine(Pictures.Folder, "owner.gif"), Path.Combine(outside, "new one.gif"), true);
+            File.WriteAllText(Path.Combine(outside, "notes.txt"), "x");
+            Log($"add: same={Pictures.Import(Path.Combine(outside, "badge.png"))} new={Pictures.Import(Path.Combine(outside, "new one.gif"))} text={Pictures.Import(Path.Combine(outside, "notes.txt")) ?? "(refused)"}");
+        });
+        steps.Add(() => { var m = new FinderMenu(this, Tab.Pictures); Game1.activeClickableMenu = m; });
+        steps.Add(() =>
+        {
+            var m = (FinderMenu)Game1.activeClickableMenu;
+            m.receiveLeftClick(m.xPositionOnScreen + m.width / 2, m.yPositionOnScreen + 140); // "Add from my PC"
+        });
+        steps.Add(() => { var m = (FinderMenu)Game1.activeClickableMenu; Render("45-add-warning", m); m.exitThisMenu(false); });
 
         uint original = 0;
         uint Fingerprint()

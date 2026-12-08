@@ -14,11 +14,13 @@ public partial class ModEntry : Mod
     public Tracker Tracker { get; } = new();
     public GameTint Tint { get; private set; }
     public Pictures Pictures { get; private set; }
+    public Boosts Boosts { get; private set; }
     public Tab LastTab { get; set; } = Tab.People;
 
     ChatHandler _chat;
     bool _connectedThisSession;
     string _todayText = "";
+    string _findLabel;
 
     /// <summary>The finder opens only after Twitch has connected once since the game started.</summary>
     public bool Locked => Config.RequireTwitch && !_connectedThisSession;
@@ -29,12 +31,13 @@ public partial class ModEntry : Mod
         Theme = Theme.From(Config);
         _chat = new ChatHandler(this);
         Tint = new GameTint(helper, () => Config);
+        Boosts = new Boosts(() => Config);
         // next to the saves rather than in the mod folder, so an update can't remove them
         Pictures = new Pictures(Monitor, Path.Combine(Constants.DataPath, "ValleyFinderPictures"));
 
         helper.Events.GameLoop.GameLaunched += OnLaunched;
-        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Tracker.Stop(); };
-        helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); UpdateTodayText(); };
+        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Tracker.Stop(); Pictures.Preload(); };
+        helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); Tracker.Warm(); UpdateTodayText(); };
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); _todayText = ""; };
         helper.Events.GameLoop.UpdateTicked += OnTick;
         helper.Events.Input.ButtonPressed += OnButton;
@@ -100,11 +103,14 @@ public partial class ModEntry : Mod
     void OnTick(object sender, UpdateTickedEventArgs e)
     {
         if (Twitch.Connected) _connectedThisSession = true;
+        Pictures.Pump();
         if (!Context.IsWorldReady)
         {
             Twitch.Commands.Clear();
             return;
         }
+        // every tick, so a hit is healed before the next one lands
+        Boosts.Update();
         if (e.IsMultipleOf(15))
         {
             if (Game1.currentLocation != null && !Game1.eventUp) Tracker.Update();
@@ -141,7 +147,7 @@ public partial class ModEntry : Mod
         if (Game1.activeClickableMenu == null)
         {
             if (Config.ShowHudButton)
-                Draw.Button(b, HudButton, $"Find ({Config.OpenMenuKey})", Theme);
+                Draw.Button(b, HudButton, _findLabel ??= $"Find ({Config.OpenMenuKey})", Theme);
             if (Config.ShowTodayWidget && _todayText != "")
             {
                 var text = Draw.Clean(_todayText);
