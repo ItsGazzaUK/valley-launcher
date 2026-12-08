@@ -1,0 +1,187 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+
+namespace ValleyFinder;
+
+public partial class ModEntry : Mod
+{
+    public ModConfig Config { get; private set; }
+    public Theme Theme { get; private set; }
+    public TwitchClient Twitch { get; } = new();
+    public Tracker Tracker { get; } = new();
+    public GameTint Tint { get; private set; }
+    public Tab LastTab { get; set; } = Tab.People;
+
+    ChatHandler _chat;
+    bool _connectedThisSession;
+    string _todayText = "";
+
+    /// <summary>The finder opens only after Twitch has connected once since the game started.</summary>
+    public bool Locked => Config.RequireTwitch && !_connectedThisSession;
+
+    public override void Entry(IModHelper helper)
+    {
+        Config = helper.ReadConfig<ModConfig>();
+        Theme = Theme.From(Config);
+        _chat = new ChatHandler(this);
+        Tint = new GameTint(helper, () => Config);
+
+        helper.Events.GameLoop.GameLaunched += OnLaunched;
+        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Tracker.Stop(); };
+        helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); UpdateTodayText(); };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); _todayText = ""; };
+        helper.Events.GameLoop.UpdateTicked += OnTick;
+        helper.Events.Input.ButtonPressed += OnButton;
+        helper.Events.Display.RenderedWorld += (_, e) => { if (Context.IsWorldReady && !Game1.eventUp) Tracker.DrawWorld(e.SpriteBatch, Theme); };
+        helper.Events.Display.RenderedHud += OnHud;
+        helper.ConsoleCommands.Add("vf_find", "Search the Valley Finder. Usage: vf_find <name>", ConsoleFind);
+
+        SetupSelfTest();
+    }
+
+    partial void SetupSelfTest();
+
+    void OnLaunched(object sender, GameLaunchedEventArgs e)
+    {
+        // the interface sprites load before mods do, so saved colours are painted on now
+        if (GameTint.Choice(Config.GameMenuColour) != null || GameTint.Choice(Config.GameHudColour) != null)
+            Tint.Refresh();
+        if (TwitchClient.CleanChannel(Config.TwitchChannel) != "")
+            Twitch.Start(Config.TwitchChannel);
+    }
+
+    public void SaveConfig() => Helper.WriteConfig(Config);
+
+    public void Warn(string message) => Monitor.Log(message, LogLevel.Warn);
+
+    public void UsePreset(string name)
+    {
+        var preset = Theme.Presets.FirstOrDefault(p => p.Name == name);
+        if (preset.Name == null) return;
+        Config.Theme = preset.Name;
+        Config.PanelColour = preset.Panel;
+        Config.AccentColour = preset.Accent;
+        Config.TextColour = preset.Text;
+        Theme = Theme.From(Config);
+        SaveConfig();
+    }
+
+    /// <summary>Colour the game's menus or HUD; an empty value puts the original back.</summary>
+    public void SetGameColour(bool hud, string hex)
+    {
+        if (hud) Config.GameHudColour = hex;
+        else Config.GameMenuColour = hex;
+        SaveConfig();
+        Tint.Refresh();
+    }
+
+    /// <summary>0 = background, 1 = highlight, 2 = text.</summary>
+    public void SetColour(int which, Color colour)
+    {
+        var hex = Theme.Hex(colour);
+        if (which == 0) Config.PanelColour = hex;
+        else if (which == 1) Config.AccentColour = hex;
+        else Config.TextColour = hex;
+        Config.Theme = "Custom";
+        Theme = Theme.From(Config);
+    }
+
+    void OnTick(object sender, UpdateTickedEventArgs e)
+    {
+        if (Twitch.Connected) _connectedThisSession = true;
+        if (!Context.IsWorldReady)
+        {
+            Twitch.Commands.Clear();
+            return;
+        }
+        if (e.IsMultipleOf(15))
+        {
+            if (Game1.currentLocation != null && !Game1.eventUp) Tracker.Update();
+            if (!Locked) _chat.Process();
+        }
+        if (e.IsMultipleOf(300) || (_todayText == "" && e.IsMultipleOf(30))) UpdateTodayText();
+    }
+
+    void UpdateTodayText()
+    {
+        if (!Context.IsWorldReady || !Config.ShowTodayWidget) return;
+        try
+        {
+            var birthdays = Finder.Birthdays(0);
+            _todayText = "Luck: " + Finder.LuckText()
+                + (birthdays.Count > 0 ? "  |  Birthday: " + string.Join(", ", birthdays.Select(b => b.Npc.displayName)) : "");
+        }
+        catch (Exception ex) { Warn("Today box failed: " + ex.Message); }
+    }
+
+    static Rectangle HudButton => new(12, Game1.uiViewport.Height - 56, 130, 44);
+
+    bool ShowOverlay => Context.IsWorldReady && !Game1.eventUp && Game1.displayHUD && !Game1.game1.takingMapScreenshot;
+
+    void OnHud(object sender, RenderedHudEventArgs e)
+    {
+        if (ShowOverlay) DrawOverlay(e.SpriteBatch);
+    }
+
+    void DrawOverlay(SpriteBatch b)
+    {
+        if (Game1.activeClickableMenu == null)
+        {
+            if (Config.ShowHudButton)
+                Draw.Button(b, HudButton, $"Find ({Config.OpenMenuKey})", Theme);
+            if (Config.ShowTodayWidget && _todayText != "")
+            {
+                var text = Draw.Clean(_todayText);
+                var size = Game1.smallFont.MeasureString(text) * 0.75f;
+                int y = Game1.uiViewport.Height - (Config.ShowHudButton ? 100 : 48);
+                var box = new Rectangle(12, y, (int)size.X + 20, 34);
+                Draw.Panel(b, box, Theme);
+                Draw.Line(b, text, new Vector2(box.X + 10, box.Y + 7), Theme.Text, box.Width, 0.75f);
+            }
+        }
+        Tracker.DrawHud(b, Theme);
+        _chat.Draw(b, Theme);
+    }
+
+    void OnButton(object sender, ButtonPressedEventArgs e)
+    {
+        if (!Context.IsWorldReady) return;
+        if (Game1.activeClickableMenu is FinderMenu open)
+        {
+            if (Config.OpenMenuKey.JustPressed()) open.exitThisMenu();
+            return;
+        }
+        if (Config.StopTrackingKey.JustPressed() && Tracker.Active)
+        {
+            Tracker.Stop();
+            Game1.playSound("cancel");
+            return;
+        }
+        if (!Context.IsPlayerFree) return;
+
+        bool clickedButton = false;
+        if (Config.ShowHudButton && Game1.displayHUD && e.Button == SButton.MouseLeft)
+        {
+            var cursor = e.Cursor.GetScaledScreenPixels();
+            clickedButton = HudButton.Contains((int)cursor.X, (int)cursor.Y);
+        }
+        if (clickedButton || Config.OpenMenuKey.JustPressed())
+        {
+            Helper.Input.Suppress(e.Button);
+            Game1.activeClickableMenu = new FinderMenu(this);
+            Game1.playSound("bigSelect");
+        }
+    }
+
+    void ConsoleFind(string command, string[] args)
+    {
+        if (!Context.IsWorldReady) { Monitor.Log("Load a save first.", LogLevel.Info); return; }
+        if (Locked) { Monitor.Log("Connect Twitch first (open the menu in game).", LogLevel.Info); return; }
+        var query = string.Join(' ', args);
+        foreach (var hit in Finder.People(query).Concat(Finder.Items(query)).Concat(Finder.Places(query)).Take(20))
+            Monitor.Log($"{hit.Title}: {hit.Sub}", LogLevel.Info);
+    }
+}

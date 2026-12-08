@@ -1,0 +1,35 @@
+# Valley Launcher
+
+A one-click mod launcher for Stardew Valley on Windows, with the **Valley Finder** mod built in.
+
+## Download
+
+**[Download the installer](https://github.com/ItsGazzaUK/valley-launcher-releases/releases/latest/download/ValleyLauncher-win-Setup.exe)** and run it.
+A **Valley Launcher** icon appears on your desktop, and the app updates itself from then on.
+
+Windows may say "Windows protected your PC" because the installer isn't code-signed.
+Click **More info**, then **Run anyway** if you trust where you got it.
+
+You need Stardew Valley 1.6 and [SMAPI](https://smapi.io) installed.
+
+## Set up
+1. Open Valley Launcher and press **Install it** under *Valley Finder mod*.
+2. Type your Twitch channel name and press **Save**.
+3. Press **PLAY STARDEW**.
+4. In game, press **F7**.
+
+## Valley Finder
+- Find people, items in your chests, things ready to collect, places, and how to get any item
+- An arrow that leads you there door by door (**F9** turns it off)
+- Colour the game's own menus and HUD, or the finder window
+- Twitch chat commands: `!where abigail` `!get pufferfish` `!gift sam` `!today` `!birthday` `!love` `!track linus`
+
+The finder unlocks once Twitch has connected (only a channel name is needed, no password; it only reads chat).
+Colours work without Twitch.
+
+## Launcher
+- Switch mods on and off, add them from zips or folders, save profiles
+- Backs up your saves before you play
+- Removed or replaced mods are kept in a backup folder, not deleted
+
+Fan-made, not affiliated with ConcernedApe.

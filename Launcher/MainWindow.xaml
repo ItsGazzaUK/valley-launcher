@@ -1,0 +1,115 @@
+<Window x:Class="ValleyLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Valley Launcher" Width="1060" Height="800" MinWidth="880" MinHeight="600"
+        Icon="icon.ico" Background="{DynamicResource Panel}" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" FontFamily="Segoe UI" FontSize="14">
+    <Grid x:Name="Root" Margin="20" Background="{DynamicResource Panel}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="300"/>
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Margin="0,0,0,14">
+            <Image Source="logo.png" Width="58" Height="58" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="VALLEY LAUNCHER" FontSize="26" FontWeight="Black" Foreground="{DynamicResource Accent}"/>
+                    <TextBlock x:Name="VersionText" Margin="10,0,0,5" VerticalAlignment="Bottom" Foreground="{DynamicResource Faded}"/>
+                </StackPanel>
+                <TextBlock x:Name="GameText" Foreground="{DynamicResource Faded}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </DockPanel>
+        <Button Grid.Column="1" Content="PLAY STARDEW" x:Name="PlayButton" Style="{StaticResource Primary}"
+                FontSize="22" Height="54" Margin="16,0,0,14" Click="OnPlay"/>
+
+        <!-- shown only when a newer version is waiting -->
+        <Border x:Name="UpdateBar" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" CornerRadius="8" Padding="14,8" Margin="0,0,0,12"
+                Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Accent}" BorderThickness="2">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="UpdateButton" Content="UPDATE NOW" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="OnUpdate"/>
+                <TextBlock x:Name="UpdateText" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+
+        <!-- mods -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <WrapPanel>
+                <Button Content="Add mod zip..." Style="{StaticResource Primary}" Click="OnAddZip"/>
+                <Button Content="Add from folder..." Click="OnAddFolder"/>
+                <Button Content="All on" Click="OnAllOn"/>
+                <Button Content="All off" Click="OnAllOff"/>
+                <Button Content="Refresh" Click="OnRefresh"/>
+                <Button Content="Open Mods folder" Click="OnOpenMods"/>
+            </WrapPanel>
+            <Grid Grid.Row="1" Margin="0,0,0,8">
+                <TextBox x:Name="SearchBox" TextChanged="OnSearch"/>
+                <TextBlock x:Name="SearchHint" Text="Search your mods... (you can also drag zips or folders onto this window)"
+                           IsHitTestVisible="False" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource Faded}"/>
+            </Grid>
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ModList"/>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- side panel -->
+        <ScrollViewer Grid.Row="2" Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,10,0">
+                <Border CornerRadius="10" Padding="12,10,4,4" Margin="0,0,0,16" Background="{DynamicResource Soft}">
+                    <StackPanel>
+                        <TextBlock Text="Valley Finder mod" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                        <TextBlock x:Name="FinderText" TextWrapping="Wrap" Margin="0,2,8,8"/>
+                        <WrapPanel>
+                            <Button x:Name="FinderButton" Content="Install it" Style="{StaticResource Primary}" Click="OnInstallFinder"/>
+                            <Button x:Name="SmapiButton" Content="Get SMAPI" Click="OnGetSmapi"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Profiles" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,4"/>
+                <TextBlock Text="Save which mods are on, then swap with one click." TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="ProfilePanel"/>
+                <DockPanel Margin="0,0,0,16">
+                    <Button DockPanel.Dock="Right" Content="Save" Margin="8,0,0,0" Click="OnSaveProfile"/>
+                    <TextBox x:Name="ProfileBox" MaxLength="24" ToolTip="Name for the mods that are on right now"/>
+                </DockPanel>
+
+                <TextBlock Text="Twitch" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,4"/>
+                <TextBlock Text="Your channel name, used by the Valley Finder in game." TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,0,0,6"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" x:Name="ChannelButton" Content="Save" Margin="8,0,0,0" Click="OnSaveChannel"/>
+                    <TextBox x:Name="ChannelBox" MaxLength="60"/>
+                </DockPanel>
+                <TextBlock x:Name="ChannelText" TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,4,0,16"/>
+
+                <TextBlock Text="Launcher colours" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,4"/>
+                <TextBlock Text="For game menu and HUD colours: press F7 in game, then Colours." TextWrapping="Wrap" Foreground="{DynamicResource Faded}" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="ThemePanel" Margin="0,0,0,10"/>
+
+                <TextBlock Text="Saves and extras" FontWeight="Bold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8"/>
+                <CheckBox x:Name="BackupCheck" Content="Back up saves before playing" Margin="0,0,0,8" Click="OnOption"/>
+                <CheckBox x:Name="CloseCheck" Content="Close launcher after Play" Margin="0,0,0,10" Click="OnOption"/>
+                <WrapPanel>
+                    <Button Content="Back up saves now" Click="OnBackup"/>
+                    <Button Content="Open backups" Click="OnOpenBackups"/>
+                    <Button Content="Open last game log" Click="OnOpenLog"/>
+                    <Button Content="Choose game folder..." Click="OnChooseGame"/>
+                    <Button Content="Check for updates" Click="OnCheckUpdates"/>
+                </WrapPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" x:Name="StatusText" Margin="0,12,0,0" TextWrapping="Wrap" MaxHeight="72"/>
+    </Grid>
+</Window>

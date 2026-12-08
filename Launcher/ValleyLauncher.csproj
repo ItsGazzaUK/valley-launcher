@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ValleyLauncher</AssemblyName>
+    <RootNamespace>ValleyLauncher</RootNamespace>
+    <Product>Valley Launcher</Product>
+    <ApplicationTitle>Valley Launcher</ApplicationTitle>
+    <Company>ItsGazzaUK</Company>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
+    <StartupObject>ValleyLauncher.Program</StartupObject>
+  </PropertyGroup>
+
+  <!-- test-only update feed override: -p:SelfTest=true (never used for releases) -->
+  <PropertyGroup Condition="'$(SelfTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);SELFTEST</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the same JSON reader SMAPI uses, so a manifest it accepts is accepted here too -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- installer, desktop shortcut and self-update, same as Peak Chat Control -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- App.xaml is a plain page so Program.Main can run Velopack before any window opens -->
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+    <Resource Include="icon.ico" />
+    <Resource Include="logo.png" />
+  </ItemGroup>
+
+</Project>

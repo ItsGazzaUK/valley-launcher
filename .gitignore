@@ -1,0 +1,12 @@
+# build output and installers (installers go in GitHub Releases, not the code)
+bin/
+obj/
+App/
+dist/
+Releases/
+*.exe
+*.dll
+*.pdb
+*.nupkg
+.vs/
+*.user
