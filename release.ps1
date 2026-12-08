@@ -50,7 +50,7 @@ if ($LASTEXITCODE -ne 0) { throw 'mod build failed' }
 
 Write-Host 'Building the app...'
 # a fresh compile, so nothing from an earlier build (such as local folder paths) is carried over
-$old = Join-Path $root 'LauncherobjRelease'
+$old = Join-Path $root 'Launcher\obj\Release'
 if (Test-Path $old) { Remove-Item $old -Recurse -Force }
 $appArgs = @((Join-Path $root 'Launcher'), '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
     '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:DebugType=none', "-p:Version=$Version", '-o', $pub, '-v', 'q', '-nologo')
