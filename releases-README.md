@@ -10,10 +10,11 @@ A **Valley Launcher** icon appears on your desktop, and the app updates itself f
 Windows may say "Windows protected your PC" because the installer isn't code-signed.
 Click **More info**, then **Run anyway** if you trust where you got it.
 
-You need Stardew Valley 1.6 and [SMAPI](https://smapi.io) installed.
+You need Stardew Valley 1.6. If you don't have [SMAPI](https://smapi.io) yet, the app installs it for you.
 
 ## Set up
-1. Open Valley Launcher and press **Install it** under *Valley Finder mod*.
+1. Open Valley Launcher. Press **Install SMAPI** if you see it (this adds Valley Finder too).
+   Otherwise press **Install it** under *Valley Finder mod*.
 2. Type your Twitch channel name and press **Save**.
 3. Press **PLAY STARDEW**.
 4. In game, press **F7**.

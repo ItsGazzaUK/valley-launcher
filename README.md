@@ -71,6 +71,9 @@ GIFs are shown at up to 360 pixels and 120 frames.
 Answers appear as cards on your screen, so viewers see them on stream.
 
 ## Launcher
+- **Install SMAPI** (shown when it's missing) downloads the official installer from SMAPI's GitHub releases,
+  checks it against GitHub's published fingerprint, runs it on your game folder and adds Valley Finder.
+  **Reinstall / update SMAPI** does the same on an existing install.
 - Your existing mods are listed already. Switch them on/off, search, or remove them.
 - Drag in `.zip` downloads or folders, or **Add from folder** to bring over a whole old Mods folder.
   Unpack `.rar` / `.7z` first.

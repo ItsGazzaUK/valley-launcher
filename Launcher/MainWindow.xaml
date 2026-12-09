@@ -72,7 +72,7 @@
                         <TextBlock x:Name="FinderText" TextWrapping="Wrap" Margin="0,2,8,8"/>
                         <WrapPanel>
                             <Button x:Name="FinderButton" Content="Install it" Style="{StaticResource Primary}" Click="OnInstallFinder"/>
-                            <Button x:Name="SmapiButton" Content="Get SMAPI" Click="OnGetSmapi"/>
+                            <Button x:Name="SmapiButton" Content="Install SMAPI" Style="{StaticResource Primary}" Click="OnInstallSmapi"/>
                         </WrapPanel>
                     </StackPanel>
                 </Border>
@@ -112,6 +112,7 @@
                     <Button Content="Open backups" Click="OnOpenBackups"/>
                     <Button Content="Open last game log" Click="OnOpenLog"/>
                     <Button Content="Choose game folder..." Click="OnChooseGame"/>
+                    <Button x:Name="RepairButton" Content="Reinstall / update SMAPI" Click="OnInstallSmapi"/>
                     <Button Content="Check for updates" Click="OnCheckUpdates"/>
                 </WrapPanel>
             </StackPanel>

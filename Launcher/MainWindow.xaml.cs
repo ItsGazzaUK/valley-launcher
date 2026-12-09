@@ -82,7 +82,7 @@ public partial class MainWindow : Window
     {
         _library = new ModLibrary(path ?? "", BackupFolder);
         GameText.Text = !_library.HasGame ? "Stardew Valley not found - use \"Choose game folder\""
-            : !_library.HasSmapi ? path + "   -   SMAPI is not installed (get it from smapi.io)"
+            : !_library.HasSmapi ? path + "   -   SMAPI is not installed yet"
             : path + "   -   SMAPI ready";
         PlayButton.IsEnabled = _library.HasGame && _library.HasSmapi;
         ChannelBox.Text = "";
@@ -121,6 +121,7 @@ public partial class MainWindow : Window
     void ShowFinder()
     {
         SmapiButton.Visibility = _library.HasGame && !_library.HasSmapi ? Visibility.Visible : Visibility.Collapsed;
+        RepairButton.IsEnabled = _library.HasGame;
         FinderButton.Visibility = Visibility.Collapsed;
         if (!_library.HasGame) { FinderText.Text = "Choose your game folder first."; return; }
         var (state, installed, available) = FinderInstaller.Check(_library, FinderInstaller.BundledFolder);
@@ -136,6 +137,8 @@ public partial class MainWindow : Window
             FinderButton.Visibility = Visibility.Visible;
         }
         else FinderText.Text = installed == null ? "Not installed." : $"Version {installed} installed. Press F7 in game.";
+        // one button at a time: installing SMAPI brings the finder with it
+        if (!_library.HasSmapi) FinderButton.Visibility = Visibility.Collapsed;
         if (!_library.HasSmapi) FinderText.Text += "\nSMAPI is needed to run mods.";
     }
 
@@ -149,7 +152,49 @@ public partial class MainWindow : Window
         StatusText.Text = result.Installed ? "Valley Finder is installed." : "Couldn't install it: " + result.Message;
     }
 
-    void OnGetSmapi(object sender, RoutedEventArgs e) => Open("https://smapi.io");
+    // ---------------------------------------------------------------- SMAPI
+
+    async void OnInstallSmapi(object sender, RoutedEventArgs e)
+    {
+        if (!_library.HasGame) return;
+        if (GameRunning()) { StatusText.Text = "Close Stardew Valley first."; return; }
+        var game = _library.GamePath;
+        bool addFinder = FinderInstaller.Check(_library, FinderInstaller.BundledFolder).State == FinderState.Missing;
+        try
+        {
+            IsEnabled = false;
+            StatusText.Text = "Asking smapi.io's GitHub page for the latest version...";
+            var release = await SmapiInstaller.Latest();
+            IsEnabled = true;
+
+            var question = string.Join(Environment.NewLine + Environment.NewLine,
+                $"Download SMAPI {release.Version} ({release.Size / 1_000_000} MB) from its official GitHub page and install it into:",
+                game,
+                "A black installer window opens for a moment." + (addFinder ? " Valley Finder is added afterwards." : ""),
+                "SMAPI is made by Pathoschild (smapi.io).");
+            if (MessageBox.Show(this, question, "Install SMAPI", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                StatusText.Text = "Nothing was installed.";
+                return;
+            }
+
+            IsEnabled = false;
+            await SmapiInstaller.Install(release, game, message => Dispatcher.Invoke(() => StatusText.Text = message));
+            string extra = "";
+            if (addFinder)
+            {
+                var result = FinderInstaller.Install(_library, FinderInstaller.BundledFolder);
+                extra = result.Installed ? " Valley Finder is installed too." : " Valley Finder couldn't be added: " + result.Message;
+            }
+            UseGame(game);
+            StatusText.Text = $"SMAPI {release.Version} is installed.{extra} Press PLAY STARDEW.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Couldn't install SMAPI: " + ex.Message + "  You can also install it by hand from smapi.io.";
+        }
+        finally { IsEnabled = true; }
+    }
 
     // ---------------------------------------------------------------- app updates and window
 
