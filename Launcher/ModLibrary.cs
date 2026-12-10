@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using Microsoft.VisualBasic.FileIO;
 using Newtonsoft.Json.Linq;
 
 namespace ValleyLauncher;
@@ -20,13 +21,15 @@ public class ModFolder
     public string Key => FolderName.TrimStart('.');
     public string Name => Mods.Count == 0 ? Key : Mods[0].Name + (Mods.Count > 1 ? $"  (+{Mods.Count - 1} more)" : "");
     public bool BuiltIn => Mods.Any(m => m.Id.StartsWith("SMAPI.", StringComparison.OrdinalIgnoreCase));
+    /// <summary>The Valley Finder: the owner's own mod.</summary>
+    public bool Mine => Mods.Any(m => m.Id.Equals("GazzaUK.ValleyFinder", StringComparison.OrdinalIgnoreCase));
 }
 
 public record ImportResult(string Source, bool Installed, string Message);
 
 /// <summary>
-/// Reads and changes the Mods folder. Nothing is ever deleted: removed or replaced mods are moved to the
-/// backup folder. A mod is switched off the way SMAPI documents it, with a dot in front of its folder name.
+/// Reads and changes the Mods folder. Removed or replaced mods are moved to the backup folder; the only
+/// thing that deletes is Delete, which uses the Recycle Bin. A mod is switched off the way SMAPI documents it, with a dot in front of its folder name.
 /// </summary>
 public class ModLibrary
 {
@@ -158,6 +161,30 @@ public class ModLibrary
         foreach (var mod in Scan())
         {
             try { SetEnabled(mod, mod.BuiltIn || wanted.Contains(mod.Key)); }
+            catch (Exception ex) { errors.Add($"{mod.Name}: {ex.Message}"); }
+        }
+        return errors;
+    }
+
+    /// <summary>
+    /// Sends mod folders to the Recycle Bin. SMAPI's helpers, the Valley Finder and anything that isn't a
+    /// folder directly inside Mods are refused. Returns what couldn't be deleted.
+    /// </summary>
+    public List<string> Delete(IEnumerable<ModFolder> mods)
+    {
+        var errors = new List<string>();
+        var root = Path.GetFullPath(ModsPath).TrimEnd('\\');
+        foreach (var mod in mods)
+        {
+            try
+            {
+                var folder = Path.GetFullPath(mod.Path).TrimEnd('\\');
+                if (mod.BuiltIn || mod.Mine || !string.Equals(Path.GetDirectoryName(folder), root, StringComparison.OrdinalIgnoreCase))
+                    errors.Add($"{mod.Name}: not one that can be deleted");
+                // a shortcut-style folder: take away the link, never what it points at
+                else if (new DirectoryInfo(folder).LinkTarget != null) Directory.Delete(folder);
+                else FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+            }
             catch (Exception ex) { errors.Add($"{mod.Name}: {ex.Message}"); }
         }
         return errors;

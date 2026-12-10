@@ -127,6 +127,8 @@ Answers appear as cards on your screen, so viewers see them on stream.
   checks it against GitHub's published fingerprint, runs it on your game folder and adds Valley Finder.
   **Reinstall / update SMAPI** does the same on an existing install.
 - Your existing mods are listed already. Switch them on/off, search, or remove them.
+- **Delete other mods...** clears out everything except Valley Finder and SMAPI's own two helpers. Untick any you
+  want to keep. They go to the Windows Recycle Bin.
 - Drag in `.zip` downloads or folders, or **Add from folder** to bring over a whole old Mods folder.
   Unpack `.rar` / `.7z` first.
 - **Profiles** save which mods are on (for example Streaming and Chill).

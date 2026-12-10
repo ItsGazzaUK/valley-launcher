@@ -35,6 +35,7 @@ Pictures, boosts, Magic and Customise work without Twitch.
 
 ## Launcher
 - Switch mods on and off, add them from zips or folders, save profiles
+- Delete other mods in one go (to the Recycle Bin); Valley Finder is kept
 - Backs up your saves before you play
 - Removed or replaced mods are kept in a backup folder, not deleted
 

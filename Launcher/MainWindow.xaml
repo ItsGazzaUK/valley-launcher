@@ -52,6 +52,8 @@
                 <Button Content="All off" Click="OnAllOff"/>
                 <Button Content="Refresh" Click="OnRefresh"/>
                 <Button Content="Open Mods folder" Click="OnOpenMods"/>
+                <Button x:Name="DeleteButton" Content="Delete other mods..." Click="OnDeleteOthers"
+                        ToolTip="Delete the mods that aren't your Valley Finder"/>
             </WrapPanel>
             <Grid Grid.Row="1" Margin="0,0,0,8">
                 <TextBox x:Name="SearchBox" TextChanged="OnSearch"/>

@@ -66,6 +66,12 @@ public partial class MainWindow : Window
         }
 #endif
 
+#if SELFTEST
+        var deleteShot = Environment.GetEnvironmentVariable("VALLEYLAUNCHER_SHOTDELETE");
+        if (!string.IsNullOrEmpty(deleteShot))
+            ContentRendered += (_, _) => Dispatcher.BeginInvoke(() => ScreenshotDelete(deleteShot), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+#endif
+
         // developer-only: draw the window to a picture and quit
         var shot = Environment.GetEnvironmentVariable("VALLEYLAUNCHER_SHOT");
         if (!string.IsNullOrEmpty(shot))
@@ -277,6 +283,7 @@ public partial class MainWindow : Window
                 mod.Problems.Add("SMAPI skipped this last time you played - it may need an update");
         ShowMods();
         ShowProfiles();
+        DeleteButton.IsEnabled = _mods.Any(m => !m.BuiltIn && !m.Mine);
         if (status == null)
         {
             status = $"{_mods.Count(m => m.Enabled)} of {_mods.Count} mod folders are on.";
@@ -379,6 +386,26 @@ public partial class MainWindow : Window
         var errors = new List<string>();
         Change(() => errors = _library.Apply(keys), done);
         if (errors.Count > 0) StatusText.Text = "Some couldn't be changed: " + string.Join("; ", errors);
+    }
+
+    void OnDeleteOthers(object sender, RoutedEventArgs e)
+    {
+        if (!_library.HasGame) return;
+        if (GameRunning()) { StatusText.Text = "Close Stardew Valley first."; return; }
+        Reload(null); // what's really there now
+        var others = _mods.Where(m => !m.BuiltIn && !m.Mine).ToList();
+        if (others.Count == 0) return;
+
+        var window = new DeleteModsWindow(others) { Owner = this };
+        if (window.ShowDialog() != true) return;
+        var chosen = window.Chosen;
+        var what = chosen.Count == 1 ? chosen[0].Name : $"{chosen.Count} mods";
+        if (MessageBox.Show(this, $"Delete {what}?\n\nThey go to the Windows Recycle Bin.", "Delete mods",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+        var errors = new List<string>();
+        Change(() => errors = _library.Delete(chosen), $"Deleted {what}. Find them in the Recycle Bin if you want them back.");
+        if (errors.Count > 0) StatusText.Text = "Some couldn't be deleted: " + string.Join("; ", errors);
     }
 
     // ---------------------------------------------------------------- adding mods
@@ -619,6 +646,31 @@ public partial class MainWindow : Window
         _settings.Save();
         UseGame(dialog.FolderName);
     }
+
+#if SELFTEST
+    void ScreenshotDelete(string file)
+    {
+        var window = new DeleteModsWindow(_mods.Where(m => !m.BuiltIn && !m.Mine).ToList())
+            { WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, ShowActivated = false };
+        window.Show();
+        window.UpdateLayout();
+        var root = (FrameworkElement)window.Content;
+        int width = (int)root.ActualWidth + 36, height = (int)root.ActualHeight + 36;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle((Brush)FindResource("Panel"), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None }, null, new Rect(18, 18, root.ActualWidth, root.ActualHeight));
+        }
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create(file)) encoder.Save(stream);
+        window.Close();
+        Close();
+    }
+#endif
 
     void Screenshot(string file)
     {
