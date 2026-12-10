@@ -12,6 +12,15 @@ public class ModConfig
     public KeybindList PlaceAnywhereKey { get; set; } = KeybindList.Parse("F6");
     public KeybindList TakeBackKey { get; set; } = KeybindList.Parse("MouseMiddle, Delete");
 
+    // Customise tab (empty or 0 = as the game has it)
+    public KeybindList PainterKey { get; set; } = KeybindList.Parse("F8");
+    public string GameTextColour { get; set; } = "";
+    public string WaterColour { get; set; } = "";
+    public int ScreenFilter { get; set; }
+    public bool HideHud { get; set; }
+    /// <summary>0 half, 1 normal, 2 double, 3 quarter.</summary>
+    public int DaySpeed { get; set; } = 1;
+
     // Twitch
     public string TwitchChannel { get; set; } = "";
     public bool RequireTwitch { get; set; } = true;

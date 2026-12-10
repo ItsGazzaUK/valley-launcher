@@ -182,7 +182,7 @@ public class Boosts
             e => { e.AttackMultiplier.Value = 0.5f; e.Defense.Value = 10; });
     }
 
-    static void Keep(string id, bool wanted, string name, Action<BuffEffects> set)
+    internal static void Keep(string id, bool wanted, string name, Action<BuffEffects> set)
     {
         bool has = Me.buffs.IsApplied(id);
         if (!wanted)

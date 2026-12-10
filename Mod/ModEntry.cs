@@ -16,6 +16,10 @@ public partial class ModEntry : Mod
     public Pictures Pictures { get; private set; }
     public Boosts Boosts { get; private set; }
     public PlaceAnywhere Placing { get; private set; }
+    public Companions Companions { get; private set; }
+    public Relics Relics { get; private set; }
+    public Customise Customise { get; private set; }
+    public MapPainter Painter { get; } = new();
     public Tab LastTab { get; set; } = Tab.People;
 
     ChatHandler _chat;
@@ -34,13 +38,19 @@ public partial class ModEntry : Mod
         Tint = new GameTint(helper, () => Config);
         Boosts = new Boosts(() => Config);
         Placing = new PlaceAnywhere(ModManifest.UniqueID, Warn);
+        Companions = new Companions(ModManifest.UniqueID, Warn);
+        Relics = new Relics(ModManifest.UniqueID, Warn);
+        Customise = new Customise(() => Config);
         // next to the saves rather than in the mod folder, so an update can't remove them
         Pictures = new Pictures(Monitor, Path.Combine(Constants.DataPath, "ValleyFinderPictures"));
 
         helper.Events.GameLoop.GameLaunched += OnLaunched;
-        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Tracker.Stop(); Pictures.Preload(); };
+        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Tracker.Stop(); Pictures.Preload(); };
         helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); Tracker.Warm(); UpdateTodayText(); };
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); _todayText = ""; };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); _todayText = ""; };
+        // nothing summoned or switched on may be caught up in a save
+        helper.Events.GameLoop.DayEnding += (_, _) => { Companions.SendMountsAway(); Relics.Pause(); Customise.RestoreWater(); };
+        helper.Events.GameLoop.Saving += (_, _) => Companions.SendMountsAway();
         helper.Events.GameLoop.UpdateTicked += OnTick;
         helper.Events.Input.ButtonPressed += OnButton;
         helper.Events.Display.RenderedWorld += (_, e) => { if (Context.IsWorldReady && !Game1.eventUp) Tracker.DrawWorld(e.SpriteBatch, Theme); };
@@ -49,11 +59,18 @@ public partial class ModEntry : Mod
             if (Placing.Active && Context.IsPlayerFree && PlaceAnywhere.AllowedHere(Game1.currentLocation))
                 Placing.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile, Theme.Accent);
         };
+        helper.Events.Display.RenderedWorld += (_, e) =>
+        {
+            if (!Context.IsWorldReady) return;
+            Customise.DrawFilter(e.SpriteBatch);
+            if (Painter.Active && Context.IsPlayerFree) Painter.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile, Theme.Accent);
+        };
         helper.Events.Display.RenderedHud += OnHud;
         helper.Events.Display.RenderedStep += (_, e) =>
         {
             if (e.Step != StardewValley.Mods.RenderSteps.World_Sorted || !Context.IsWorldReady || Game1.eventUp) return;
             Placing.DrawDecorations(e.SpriteBatch);
+            Companions.Draw(e.SpriteBatch);
             if (Config.ShowPictures) Pictures.DrawWorld(e.SpriteBatch, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
         };
         helper.ConsoleCommands.Add("vf_find", "Search the Valley Finder. Usage: vf_find <name>", ConsoleFind);
@@ -119,6 +136,16 @@ public partial class ModEntry : Mod
         }
         // every tick, so a hit is healed before the next one lands
         Boosts.Update();
+        Relics.Update();
+        Companions.Update();
+        Customise.Update(Game1.currentGameTime.ElapsedGameTime.Milliseconds);
+        // painted maps: put the changes on whichever map is showing
+        if (Game1.currentLocation != null && !Game1.eventUp)
+        {
+            Painter.Sync();
+            // a button the mod has taken from the game reads as "blocked", not "down", while it is held
+            Painter.Drag(Context.IsPlayerFree && Helper.Input.IsSuppressed(SButton.MouseLeft) && !OverHud(), Helper.Input.GetCursorPosition().Tile);
+        }
         if (e.IsMultipleOf(15))
         {
             if (Game1.currentLocation != null && !Game1.eventUp) Tracker.Update();
@@ -167,6 +194,8 @@ public partial class ModEntry : Mod
             }
         }
         if (Placing.Active && Game1.activeClickableMenu == null) DrawPlacingHint(b);
+        else if (Painter.Active && Game1.activeClickableMenu == null)
+            DrawHint(b, $"MAP PAINTER   Right click: copy   Left click: paint   Delete: rub out   Z: undo   {Config.PainterKey}: stop");
         Tracker.DrawHud(b, Theme);
         _chat.Draw(b, Theme);
     }
@@ -176,10 +205,33 @@ public partial class ModEntry : Mod
         var text = PlaceAnywhere.AllowedHere(Game1.currentLocation)
             ? $"PLACE ANYWHERE   Left click: put down   Middle click or Delete: pick up   {Config.PlaceAnywhereKey}: off"
             : $"PLACE ANYWHERE doesn't work in here   {Config.PlaceAnywhereKey}: off";
+        DrawHint(b, text);
+    }
+
+    void DrawHint(SpriteBatch b, string text)
+    {
         var size = Game1.smallFont.MeasureString(text) * 0.75f;
         var box = new Rectangle((Game1.uiViewport.Width - (int)size.X - 28) / 2, 8, (int)size.X + 28, 36);
         Draw.Panel(b, box, Theme);
         Draw.Line(b, text, new Vector2(box.X + 14, box.Y + 8), Theme.Text, box.Width, 0.75f);
+    }
+
+    /// <summary>Whether the mouse is over the toolbar, clock or the like.</summary>
+    bool OverHud()
+    {
+        var pointer = Utility.ModifyCoordinatesForUIScale(Helper.Input.GetCursorPosition().ScreenPixels);
+        return Game1.displayHUD && Game1.onScreenMenus.Any(menu => menu.isWithinBounds((int)pointer.X, (int)pointer.Y));
+    }
+
+    /// <summary>The map painter's own buttons. Returns true when the game shouldn't see the press.</summary>
+    bool PaintClick(ButtonPressedEventArgs e)
+    {
+        if (e.Button == SButton.MouseRight) Painter.Pick(e.Cursor.Tile);
+        else if (e.Button is SButton.MouseMiddle or SButton.Delete) Painter.Erase(e.Cursor.Tile);
+        else if (e.Button == SButton.Z) Game1.playSound(Painter.Undo() ? "dwop" : "cancel");
+        else if (e.Button == SButton.MouseLeft && !OverHud()) Painter.Press(e.Cursor.Tile);
+        else return false;
+        return true;
     }
 
     void OnButton(object sender, ButtonPressedEventArgs e)
@@ -200,7 +252,14 @@ public partial class ModEntry : Mod
         if (!Context.IsPlayerFree) return;
         if (Config.PlaceAnywhereKey.JustPressed())
         {
+            Painter.Off();
             Placing.Toggle();
+            return;
+        }
+        if (Config.PainterKey.JustPressed())
+        {
+            Placing.Off();
+            Painter.Toggle();
             return;
         }
 
@@ -218,6 +277,14 @@ public partial class ModEntry : Mod
             Game1.playSound("bigSelect");
             return;
         }
+        if (Painter.Active)
+        {
+            if (PaintClick(e)) Helper.Input.Suppress(e.Button);
+            return;
+        }
+        // the held item's own power comes first; the toolbar and the like keep working
+        bool onHud = Game1.onScreenMenus.Any(menu => menu.isWithinBounds((int)pointer.X, (int)pointer.Y));
+        if (e.Button == SButton.MouseLeft && !onHud && Relics.Use(e.Cursor.Tile)) { Helper.Input.Suppress(e.Button); return; }
         if (Placing.Click(e.Button, Config, e.Cursor.Tile, pointer)) Helper.Input.Suppress(e.Button);
     }
 

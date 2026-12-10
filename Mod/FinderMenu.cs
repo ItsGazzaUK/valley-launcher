@@ -6,19 +6,19 @@ using StardewValley.Menus;
 
 namespace ValleyFinder;
 
-public enum Tab { People, Items, Ready, Places, HowTo, Today, Twitch, Boosts, Pictures, Colours }
+public enum Tab { People, Items, Ready, Places, HowTo, Today, Twitch, Boosts, Magic, Pictures, Colours }
 
 public enum BoostPage { Body, Backpack, Money, Spawner, Skills, Abilities }
 
 public enum Paint { GameMenus, GameHud, Finder }
 
 /// <summary>The in-game window. Drawn with flat shapes so every part follows the chosen colours.</summary>
-public class FinderMenu : IClickableMenu, IKeyboardSubscriber
+public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
 {
     static readonly (Tab Tab, string Label)[] Tabs =
     {
         (Tab.People, "People"), (Tab.Items, "My stuff"), (Tab.Ready, "Ready"), (Tab.Places, "Places"),
-        (Tab.HowTo, "How to get"), (Tab.Today, "Today"), (Tab.Twitch, "Twitch"), (Tab.Boosts, "Boosts"), (Tab.Pictures, "Pictures"), (Tab.Colours, "Colours")
+        (Tab.HowTo, "How to get"), (Tab.Today, "Today"), (Tab.Twitch, "Twitch"), (Tab.Boosts, "Boosts"), (Tab.Magic, "Magic"), (Tab.Pictures, "Pictures"), (Tab.Colours, "Customise")
     };
 
     static string _lastQuery = "";
@@ -185,6 +185,16 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
             if (_spawnQuery.Length > 0) { _spawnQuery = _spawnQuery[..^1]; _scroll = 0; _spawns = null; }
             return;
         }
+        if (NamingFarm)
+        {
+            if (_names[_nameBox]?.Length > 0) _names[_nameBox] = _names[_nameBox][..^1];
+            return;
+        }
+        if (NamingItem)
+        {
+            if (_relicName.Length > 0) _relicName = _relicName[..^1];
+            return;
+        }
         if (_typingChannel && _tab == Tab.Twitch)
         {
             if (_channelText.Length > 0) _channelText = _channelText[..^1];
@@ -211,6 +221,16 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
             if (_spawnQuery.Length + text.Length <= 40) { _spawnQuery += text; _scroll = 0; _spawns = null; }
             return;
         }
+        if (NamingFarm)
+        {
+            if ((_names[_nameBox]?.Length ?? 0) + text.Length <= 24) _names[_nameBox] += text;
+            return;
+        }
+        if (NamingItem)
+        {
+            if (_relicName.Length + text.Length <= 28) _relicName += text;
+            return;
+        }
         if (_typingChannel && _tab == Tab.Twitch)
         {
             if (_channelText.Length + text.Length <= 60) _channelText += text;
@@ -228,6 +248,8 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         if (key == Keys.Escape) { exitThisMenu(); return; }
         if (key == Keys.Enter)
         {
+            if (NamingItem) { MakeRelic(); return; }
+            if (NamingFarm) { SaveNames(); return; }
             if (BoostTyping(BoostPage.Money)) { AddTypedMoney(); return; }
             if (BoostTyping(BoostPage.Spawner)) { Spawn(); return; }
             if (_tab == Tab.Twitch && _typingChannel) Connect();
@@ -257,7 +279,7 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
     }
 
     /// <summary>Tabs that work before Twitch is connected.</summary>
-    static bool Free(Tab tab) => tab is Tab.Twitch or Tab.Boosts or Tab.Pictures or Tab.Colours;
+    static bool Free(Tab tab) => tab is Tab.Twitch or Tab.Boosts or Tab.Magic or Tab.Pictures or Tab.Colours;
 
     public override void receiveScrollWheelAction(int direction)
     {
@@ -325,9 +347,10 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         var body = new Rectangle(x, y, inner, window.Bottom - y - 18);
 
         if (_tab == Tab.Twitch) DrawTwitch(b, body);
-        else if (_tab == Tab.Colours) DrawColours(b, body);
+        else if (_tab == Tab.Colours) DrawCustomise(b, body);
         else if (_tab == Tab.Pictures) DrawPictures(b, body);
         else if (_tab == Tab.Boosts) DrawBoosts(b, body);
+        else if (_tab == Tab.Magic) DrawMagic(b, body);
         else if (_tab == Tab.Today) DrawToday(b, body);
         else DrawSearch(b, body);
 

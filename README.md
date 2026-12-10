@@ -20,15 +20,16 @@ No password or token is needed: it only reads chat. It never posts in chat.
 | Today | Date, weather, luck, birthdays, what's ready |
 | Twitch | Channel, chat settings, cooldown |
 | Boosts | Energy, health, backpack and bags, money, item spawner, skills, abilities |
+| Magic | Make items with powers, ride anything, a second pet, the Junimo Butler |
 | Pictures | Your own images and GIFs, on screen or in the world |
-| Colours | **Game menus** and **Game HUD** colours, finder window looks, show/hide the on-screen boxes |
+| Customise | Colours, screen look, map painter, your farmer and farm, world settings, playing with friends |
 
 **SHOW ME THE WAY** gives you an arrow and a marker that lead you through each door.
 **F9** switches the arrow off.
 
 ### Game colours
-**Colours > Game menus** repaints menus, dialogue boxes, tooltips, tabs and the toolbar.
-**Colours > Game HUD** repaints the clock and money box, energy and health bars and pop-up messages.
+**Customise > Colours > Game menus** repaints menus, dialogue boxes, tooltips, tabs and the toolbar.
+**Customise > Colours > Game HUD** repaints the clock and money box, energy and health bars and pop-up messages.
 **Original** puts it back. It works on top of interface packs. The game's files are never changed.
 A few small pieces (such as the portrait frame) and text colour stay as they were.
 
@@ -61,6 +62,44 @@ Press **F6** (or **Boosts > Abilities > Place anywhere**). It starts off each ti
 - Villagers can't smash what you placed with it (they can in the plain game).
 - Full chests and busy machines stay put until emptied.
 - **Pick your decorations up before removing the mod**: they're stored in your save, but only the mod shows them.
+
+## Magic
+Works without Twitch.
+
+**Item maker**: type a name, pick a look, switch on any powers and press **MAKE IT**.
+- Powers that work while it's in your backpack: super speed, item magnet, super luck, mighty, endless energy,
+  healing, glow, walk through walls, waters crops near you, stops time.
+- One power for **left click while holding it**: blink (jump there), lightning (hits monsters only),
+  instant grow, or fireworks.
+- Put it in a chest to switch its powers off. Without the mod it's just an ordinary item.
+
+**Ride anything**: pick an animal and press **HOP ON** (outdoors, no stable needed). Right click open ground
+to get off. Your own horse takes the same look; pick **Horse (normal)** to change it back.
+
+**Pets & butler**: a second pet follows you (any farm animal, cat, dog, slime or Junimo). The **Junimo Butler**
+follows you, picks up drops and waters crops close by. It leaves alone things you threw away yourself.
+
+Pets and mounts are only for looks and are never added to your save as animals.
+
+## Customise
+- **Screen**: game zoom, menu size, text colour, screen filters, water colour, hide the whole HUD.
+- **Map painter** (**F8**): right click copies a square, left click (or drag) paints it, middle click or
+  **Delete** rubs out scenery, **Z** undoes. **Put this map back how it was** removes it all. The game's own
+  water, doors and warps don't move. Changes are saved with the game; the map files are never touched.
+- **Me & farm**: rename your farmer and farm, change your looks, dye clothes, free furniture and wallpaper
+  catalogues, move or paint buildings.
+- **World**: how fast the day goes, tomorrow's weather, music.
+
+## Playing together
+**Customise > Play together** opens the farm you're playing to friends, using the game's own co-op.
+
+1. Press **Add a free cabin** (one for each friend).
+2. Press **OPEN MY FARM TO FRIENDS**, then **Copy code** and send it to your friend privately.
+3. Your friend picks **Co-op > Join** and enters the code.
+
+It starts as invite code only. The code stays hidden unless you press **Show**, so it doesn't end up on stream.
+The farm is open while your game is running; go back to the title screen to close it. It isn't a server that
+runs without you. Friends should have the same mods as you.
 
 ## Your pictures
 Add PNG, JPG or GIF files with **Add pictures** in the launcher, by dragging them onto it, or by dropping
