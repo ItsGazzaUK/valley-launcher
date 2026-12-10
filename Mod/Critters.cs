@@ -46,6 +46,19 @@ public static class Critters
     // "White Chicken" and "Brown Chicken" are both just "Chicken" in the game's own words
     static string Named(string id, string name) => id.EndsWith(name, StringComparison.OrdinalIgnoreCase) ? id : name;
 
+    static readonly Dictionary<string, int> _heights = new();
+
+    /// <summary>How many rows of its picture the animal really fills, from the top of its head to its feet.</summary>
+    public static int TallOf(CritterKind kind)
+    {
+        if (_heights.TryGetValue(kind.Texture, out int known)) return known;
+        var pixels = new Color[kind.Width * kind.Height];
+        Load(kind).GetData(0, new Rectangle(0, 0, kind.Width, kind.Height), pixels, 0, pixels.Length);
+        int top = Array.FindIndex(pixels, p => p.A > 0);
+        int feet = kind.Shape == CritterShape.Slime ? (int)(kind.Height * 0.85f) : kind.Height;
+        return _heights[kind.Texture] = top < 0 ? kind.Height : Math.Max(1, feet - top / kind.Width);
+    }
+
     public static CritterKind Find(string id) => string.IsNullOrEmpty(id) ? null : All.FirstOrDefault(k => k.Id == id);
 
     static Texture2D Load(CritterKind kind) => Game1.content.Load<Texture2D>(kind.Texture);

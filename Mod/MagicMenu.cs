@@ -4,7 +4,7 @@ using StardewValley;
 
 namespace ValleyFinder;
 
-public enum MagicPage { Items, Ride, Pets }
+public enum MagicPage { Items, Ride, Pets, Be, Size, People, Play, Build, Cook }
 
 /// <summary>The Magic tab: the item maker, the mounts, and the pet and butler.</summary>
 public partial class FinderMenu
@@ -35,18 +35,27 @@ public partial class FinderMenu
     {
         if (!StardewModdingAPI.Context.IsWorldReady) return;
         int x = body.X + 4, y = body.Y;
-        string[] names = { "Item maker", "Ride anything", "Pets & butler" };
-        int each = (body.Width - 20) / names.Length;
+        string[] names = { "Item maker", "Ride anything", "Pets & butler", "Be & wear", "Resize", "People", "Plant & play", "Build", "Cook" };
+        // five on the first row, four on the second
         for (int i = 0; i < names.Length; i++)
         {
             var page = (MagicPage)i;
-            Add(b, new Rectangle(x + i * (each + 6), y, each, 44), names[i], () => { _magicPage = page; _magicNote = ""; }, _magicPage == page);
+            int row = i < 5 ? 0 : 1, count = row == 0 ? 5 : 4, column = row == 0 ? i : i - 5;
+            int each = (body.Width - 8 - (count - 1) * 6) / count;
+            Add(b, new Rectangle(x + column * (each + 6), y + row * 40, each, 36), names[i],
+                () => { _magicPage = page; _magicNote = ""; _scroll = 0; }, _magicPage == page);
         }
-        y += 56;
+        y += 86;
 
         if (_magicPage == MagicPage.Items) DrawItemMaker(b, body, y);
         else if (_magicPage == MagicPage.Ride) DrawRide(b, body, y);
-        else DrawPets(b, body, y);
+        else if (_magicPage == MagicPage.Pets) DrawPets(b, body, y);
+        else if (_magicPage == MagicPage.Be) DrawBe(b, body, y);
+        else if (_magicPage == MagicPage.Size) DrawSize(b, body, y);
+        else if (_magicPage == MagicPage.People) DrawPeople(b, body, y);
+        else if (_magicPage == MagicPage.Play) DrawPlay(b, body, y);
+        else if (_magicPage == MagicPage.Build) DrawBuild(b, body, y);
+        else DrawCook(b, body, y);
 
         Text(b, _magicNote, x, body.Bottom - 26, T.Accent, body.Width, 0.8f);
     }
@@ -75,12 +84,12 @@ public partial class FinderMenu
         {
             var (id, name) = Relics.Passive[i];
             bool on = _powers.Contains(id);
-            Add(b, new Rectangle(x + i % 2 * (half + 6), y + i / 2 * 42, half, 38), name + (on ? ": ON" : ""), () =>
+            Add(b, new Rectangle(x + i % 2 * (half + 6), y + i / 2 * 38, half, 34), name + (on ? ": ON" : ""), () =>
             {
                 if (!_powers.Remove(id)) _powers.Add(id);
             }, on);
         }
-        y += (Relics.Passive.Length + 1) / 2 * 42 + 6;
+        y += (Relics.Passive.Length + 1) / 2 * 38 + 6;
 
         var click = Relics.Clicks.First(c => c.Id == _relicClick);
         Add(b, new Rectangle(x, y, body.Width - 8, 42), "Left click power: " + click.Name + (click.Id == "" ? "" : $"  ({click.How})"), () =>
@@ -91,7 +100,6 @@ public partial class FinderMenu
         y += 50;
         Add(b, new Rectangle(x, y, body.Width - 8, 48), "MAKE IT", MakeRelic, true);
         y += 54;
-        Text(b, "For any ordinary item, use the Spawner page in Boosts.", x, y, T.Faded, body.Width, 0.75f);
     }
 
     /// <summary>A grid of animals to choose from. Returns the height used.</summary>

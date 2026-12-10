@@ -139,7 +139,7 @@ public class Companions
         var kind = Critters.Find(Read(rider ?? Game1.player, MountKey));
         if (kind == null) return true;
         var box = __instance.GetBoundingBox();
-        float size = kind.Width <= 16 ? 2f : 1f;
+        float size = (kind.Width <= 16 ? 2f : 1f) * Looks.Size("Mount");
         // behind the rider, so the farmer sits on top
         float layer = Math.Max(0f, (__instance.Position.Y + 20f) / 10000f);
         Critters.Draw(b, kind, new Vector2(box.Center.X, box.Bottom), __instance.FacingDirection,
@@ -261,7 +261,7 @@ public class Companions
     {
         if (Game1.eventUp) return;
         if (Critters.Find(PetKind) is { } pet && Pet.Where == Game1.currentLocation.NameOrUniqueName)
-            Critters.Draw(b, pet, Pet.Feet, Pet.Facing, Pet.Moving, 1f, Math.Max(0f, Pet.Feet.Y / 10000f));
+            Critters.Draw(b, pet, Pet.Feet, Pet.Facing, Pet.Moving, Looks.Size("Pet"), Math.Max(0f, Pet.Feet.Y / 10000f));
         if (ButlerOn && Butler.Where == Game1.currentLocation.NameOrUniqueName && Critters.Find("Junimo") is { } junimo)
         {
             float bob = (float)Math.Sin(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 250) * 4f;

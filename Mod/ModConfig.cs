@@ -21,6 +21,9 @@ public class ModConfig
     /// <summary>0 half, 1 normal, 2 double, 3 quarter.</summary>
     public int DaySpeed { get; set; } = 1;
 
+    public KeybindList ThrowKey { get; set; } = KeybindList.Parse("G");
+    public KeybindList SitKey { get; set; } = KeybindList.Parse("H");
+
     // Twitch
     public string TwitchChannel { get; set; } = "";
     public bool RequireTwitch { get; set; } = true;

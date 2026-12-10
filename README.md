@@ -20,7 +20,7 @@ No password or token is needed: it only reads chat. It never posts in chat.
 | Today | Date, weather, luck, birthdays, what's ready |
 | Twitch | Channel, chat settings, cooldown |
 | Boosts | Energy, health, backpack and bags, money, item spawner, skills, abilities |
-| Magic | Make items with powers, ride anything, a second pet, the Junimo Butler |
+| Magic | Items with powers, ride, pet, be, wear, resize, summon, hire, plant, throw, sit, fish, build and cook anything |
 | Pictures | Your own images and GIFs, on screen or in the world |
 | Customise | Colours, screen look, map painter, your farmer and farm, world settings, playing with friends |
 
@@ -80,6 +80,27 @@ to get off. Your own horse takes the same look; pick **Horse (normal)** to chang
 follows you, picks up drops and waters crops close by. It leaves alone things you threw away yourself.
 
 Pets and mounts are only for looks and are never added to your save as animals.
+
+**Be & wear**: walk around as any of those animals, or wear whatever you're holding on your head (you keep it).
+**Resize**: tiny to giant for you, your pet, your animal mount and the villagers.
+
+**People**: **Summon** a villager to you, or **Hire** one to follow you. They still chat and take gifts, and go
+home when sent or when the day ends.
+
+**Plant & play**
+- **Plant** what you're holding; after 3 days **right click** the bush to pick more. **Delete** digs it up and
+  gives the planted item back.
+- **G** throws what you're holding. Anything that would be lost (water, off the map) comes back.
+- **H** sits down anywhere and slowly restores energy.
+- **Fish anywhere**: with a rod, click dry land, wait for the **!**, click again.
+
+**Build**: any building, free and instant, on any outdoor map with a clear spot. **Take down** only removes
+buildings made this way, and only while they're empty.
+
+**Cook**: any recipe from anywhere, free or using your ingredients. **Invent my own dish** gives its powers
+from when you eat it until you sleep.
+
+Bushes and buildings are kept when you sleep. Dig bushes up before removing the mod.
 
 ## Customise
 - **Screen**: game zoom, menu size, text colour, screen filters, water colour, hide the whole HUD.

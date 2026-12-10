@@ -19,6 +19,12 @@ public partial class ModEntry : Mod
     public Companions Companions { get; private set; }
     public Relics Relics { get; private set; }
     public Customise Customise { get; private set; }
+    public Looks Looks { get; private set; }
+    public Kitchen Kitchen { get; private set; }
+    public Villagers Villagers { get; } = new();
+    public Plants Plants { get; } = new();
+    public Antics Antics { get; } = new();
+    public Builder Builder { get; } = new();
     public MapPainter Painter { get; } = new();
     public Tab LastTab { get; set; } = Tab.People;
 
@@ -41,13 +47,25 @@ public partial class ModEntry : Mod
         Companions = new Companions(ModManifest.UniqueID, Warn);
         Relics = new Relics(ModManifest.UniqueID, Warn);
         Customise = new Customise(() => Config);
+        Looks = new Looks(ModManifest.UniqueID, Warn);
+        Kitchen = new Kitchen(ModManifest.UniqueID, Relics, Warn);
+        // each day starts clean: no sidekick, no meal still working, nobody giant in the save
+        helper.Events.GameLoop.DayEnding += (_, _) =>
+        {
+            Villagers.Dismiss();
+            Villagers.RestoreSizes();
+            Antics.PutEverythingBack();
+            Relics.ClearMeals();
+            Builder.Off();
+        };
+        helper.Events.GameLoop.Saving += (_, _) => Villagers.RestoreSizes();
         // next to the saves rather than in the mod folder, so an update can't remove them
         Pictures = new Pictures(Monitor, Path.Combine(Constants.DataPath, "ValleyFinderPictures"));
 
         helper.Events.GameLoop.GameLaunched += OnLaunched;
-        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Tracker.Stop(); Pictures.Preload(); };
+        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Villagers.Reset(); Antics.Reset(); Builder.Off(); Tracker.Stop(); Pictures.Preload(); };
         helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); Tracker.Warm(); UpdateTodayText(); };
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); _todayText = ""; };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Villagers.Reset(); Antics.Reset(); Builder.Off(); _todayText = ""; };
         // nothing summoned or switched on may be caught up in a save
         helper.Events.GameLoop.DayEnding += (_, _) => { Companions.SendMountsAway(); Relics.Pause(); Customise.RestoreWater(); };
         helper.Events.GameLoop.Saving += (_, _) => Companions.SendMountsAway();
@@ -63,6 +81,7 @@ public partial class ModEntry : Mod
         {
             if (!Context.IsWorldReady) return;
             Customise.DrawFilter(e.SpriteBatch);
+            if (Builder.Active && Context.IsPlayerFree) Builder.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile);
             if (Painter.Active && Context.IsPlayerFree) Painter.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile, Theme.Accent);
         };
         helper.Events.Display.RenderedHud += OnHud;
@@ -70,6 +89,8 @@ public partial class ModEntry : Mod
         {
             if (e.Step != StardewValley.Mods.RenderSteps.World_Sorted || !Context.IsWorldReady || Game1.eventUp) return;
             Placing.DrawDecorations(e.SpriteBatch);
+            Plants.Draw(e.SpriteBatch);
+            Antics.Draw(e.SpriteBatch);
             Companions.Draw(e.SpriteBatch);
             if (Config.ShowPictures) Pictures.DrawWorld(e.SpriteBatch, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
         };
@@ -138,6 +159,10 @@ public partial class ModEntry : Mod
         Boosts.Update();
         Relics.Update();
         Companions.Update();
+        Villagers.Update();
+        Antics.Update();
+        // paints the farmer ready for resizing; never done while the world is being drawn
+        Looks.Prepare();
         Customise.Update(Game1.currentGameTime.ElapsedGameTime.Milliseconds);
         // painted maps: put the changes on whichever map is showing
         if (Game1.currentLocation != null && !Game1.eventUp)
@@ -196,6 +221,9 @@ public partial class ModEntry : Mod
         if (Placing.Active && Game1.activeClickableMenu == null) DrawPlacingHint(b);
         else if (Painter.Active && Game1.activeClickableMenu == null)
             DrawHint(b, $"MAP PAINTER   Right click: copy   Left click: paint   Delete: rub out   Z: undo   {Config.PainterKey}: stop");
+        if (Builder.Active && Game1.activeClickableMenu == null)
+            DrawHint(b, Builder.Removing ? "TAKE DOWN   Left click: a building made here   Right click: stop"
+                : "BUILD   Left click: put it up   Right click: stop");
         Tracker.DrawHud(b, Theme);
         _chat.Draw(b, Theme);
     }
@@ -234,6 +262,35 @@ public partial class ModEntry : Mod
         return true;
     }
 
+    bool BuildClick(ButtonPressedEventArgs e)
+    {
+        if (e.Button == SButton.MouseRight)
+        {
+            Builder.Off();
+            Game1.playSound("bigDeSelect");
+            return true;
+        }
+        if (e.Button != SButton.MouseLeft || OverHud()) return false;
+        var problem = Builder.Removing ? Builder.TakeDown(e.Cursor.Tile) : Builder.Build(Builder.Choice, e.Cursor.Tile);
+        if (problem != null) Game1.showRedMessage(problem);
+        // one building per pick; taking down stays on until stopped
+        else if (!Builder.Removing) Builder.Off();
+        return true;
+    }
+
+    /// <summary>Right click picks a bush; Delete or middle click digs it up.</summary>
+    bool PlantClick(ButtonPressedEventArgs e)
+    {
+        bool dig = Config.TakeBackKey.JustPressed();
+        if (!dig && !e.Button.IsActionButton()) return false;
+        var plant = Plants.At(e.Cursor.Tile) ?? (dig ? null : Plants.At(Game1.player.GetGrabTile()));
+        // within a few steps, like anything else picked by hand
+        if (plant == null || Vector2.Distance(plant.Tile, Game1.player.Tile) > 3f) return false;
+        var message = dig ? Plants.Dig(plant) : Plants.Pick(plant);
+        if (message != null) Game1.addHUDMessage(new HUDMessage(message) { noIcon = true });
+        return true;
+    }
+
     void OnButton(object sender, ButtonPressedEventArgs e)
     {
         if (!Context.IsWorldReady) return;
@@ -252,12 +309,14 @@ public partial class ModEntry : Mod
         if (!Context.IsPlayerFree) return;
         if (Config.PlaceAnywhereKey.JustPressed())
         {
+            Builder.Off();
             Painter.Off();
             Placing.Toggle();
             return;
         }
         if (Config.PainterKey.JustPressed())
         {
+            Builder.Off();
             Placing.Off();
             Painter.Toggle();
             return;
@@ -282,9 +341,26 @@ public partial class ModEntry : Mod
             if (PaintClick(e)) Helper.Input.Suppress(e.Button);
             return;
         }
+        if (Builder.Active)
+        {
+            if (BuildClick(e)) Helper.Input.Suppress(e.Button);
+            return;
+        }
+        if (Config.ThrowKey.JustPressed())
+        {
+            if (Antics.Throw(e.Cursor.AbsolutePixels) is { } cannot) Game1.showRedMessage(cannot);
+            return;
+        }
+        if (Config.SitKey.JustPressed())
+        {
+            if (Antics.SitToggle() is { } cannot) Game1.showRedMessage(cannot);
+            return;
+        }
+        if (PlantClick(e)) { Helper.Input.Suppress(e.Button); return; }
         // the held item's own power comes first; the toolbar and the like keep working
         bool onHud = Game1.onScreenMenus.Any(menu => menu.isWithinBounds((int)pointer.X, (int)pointer.Y));
         if (e.Button == SButton.MouseLeft && !onHud && Relics.Use(e.Cursor.Tile)) { Helper.Input.Suppress(e.Button); return; }
+        if (e.Button == SButton.MouseLeft && !onHud && Antics.FishClick(e.Cursor.Tile)) { Helper.Input.Suppress(e.Button); return; }
         if (Placing.Click(e.Button, Config, e.Cursor.Tile, pointer)) Helper.Input.Suppress(e.Button);
     }
 

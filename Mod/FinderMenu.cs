@@ -190,6 +190,11 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
             if (_names[_nameBox]?.Length > 0) _names[_nameBox] = _names[_nameBox][..^1];
             return;
         }
+        if (NamingDish)
+        {
+            if (_dishName.Length > 0) _dishName = _dishName[..^1];
+            return;
+        }
         if (NamingItem)
         {
             if (_relicName.Length > 0) _relicName = _relicName[..^1];
@@ -226,6 +231,11 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
             if ((_names[_nameBox]?.Length ?? 0) + text.Length <= 24) _names[_nameBox] += text;
             return;
         }
+        if (NamingDish)
+        {
+            if (_dishName.Length + text.Length <= 28) _dishName += text;
+            return;
+        }
         if (NamingItem)
         {
             if (_relicName.Length + text.Length <= 28) _relicName += text;
@@ -249,6 +259,7 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
         if (key == Keys.Enter)
         {
             if (NamingItem) { MakeRelic(); return; }
+            if (NamingDish) { CookDish(); return; }
             if (NamingFarm) { SaveNames(); return; }
             if (BoostTyping(BoostPage.Money)) { AddTypedMoney(); return; }
             if (BoostTyping(BoostPage.Spawner)) { Spawn(); return; }

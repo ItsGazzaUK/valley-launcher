@@ -37,6 +37,7 @@ public class Relics
     };
 
     HashSet<string> _active = new();
+    readonly HashSet<string> _eaten = new();
     int _cooldown;
     bool _ghosting;
     Vector2 _safe;
@@ -58,7 +59,17 @@ public class Relics
 
     // ---------------------------------------------------------------- making
 
-    public static bool IsRelic(Item item) => item != null && (item.modData.ContainsKey(PowersKey) || item.modData.ContainsKey(ClickKey));
+    public static bool IsRelic(Item item) => item != null && (item.modData.ContainsKey(PowersKey) || item.modData.ContainsKey(ClickKey)
+        || item.modData.ContainsKey(Kitchen.DishKey));
+
+    /// <summary>Powers from an invented dish: they last until the day is over.</summary>
+    public void Feed(IEnumerable<string> powers)
+    {
+        _eaten.UnionWith(powers);
+        Collect();
+    }
+
+    public void ClearMeals() => _eaten.Clear();
 
     /// <summary>The game reads [ ] and % in a name as codes of its own.</summary>
     static string Clean(string name) => new string((name ?? "").Where(c => c is not ('[' or ']' or '%')).ToArray()).Trim();
@@ -91,6 +102,9 @@ public class Relics
     {
         if (!IsRelic(__instance)) return;
         var lines = new List<string>();
+        if (__instance.modData.TryGetValue(Kitchen.DishKey, out var meal))
+            lines.Add("Eat it for: " + string.Join(", ", meal.Split(',').Select(id => Passive.FirstOrDefault(p => p.Id == id).Name).Where(n => n != null))
+                + ". Lasts until you sleep.");
         var names = PowersOf(__instance).Select(id => Passive.FirstOrDefault(p => p.Id == id).Name).Where(n => n != null).ToList();
         if (names.Count > 0) lines.Add("While you carry it: " + string.Join(", ", names) + ".");
         var click = Clicks.FirstOrDefault(c => c.Id == ClickOf(__instance));
@@ -127,7 +141,7 @@ public class Relics
     /// <summary>Gather the powers of everything carried or worn.</summary>
     public void Collect()
     {
-        var found = new HashSet<string>();
+        var found = new HashSet<string>(_eaten);
         foreach (var item in Me.Items.Concat(new Item[] { Me.hat.Value, Me.boots.Value, Me.leftRing.Value, Me.rightRing.Value }))
             if (item != null && item.modData.ContainsKey(PowersKey))
                 found.UnionWith(PowersOf(item));
@@ -253,6 +267,7 @@ public class Relics
     public void Reset()
     {
         _active = new();
+        _eaten.Clear();
         _ghosting = false;
         _safeAt = null;
         _cooldown = 0;
