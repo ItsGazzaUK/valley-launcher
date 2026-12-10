@@ -568,9 +568,10 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
         int third = (body.Width - 20) / 3;
         Add(b, new Rectangle(x, footer, third, 42), "Open pictures folder", OpenPicturesFolder);
         Add(b, new Rectangle(x + third + 6, footer, third, 42), "Look for new ones", () => _files = _mod.Pictures.Files());
+        Text(b, "Tip: drag picture files from your PC straight onto the game to add them.", x, footer - 28, T.Accent, body.Width, 0.75f);
         Add(b, new Rectangle(x + 2 * (third + 6), footer, third, 42), "Show pictures: " + OnOff(Config.ShowPictures), () => Config.ShowPictures = !Config.ShowPictures);
 
-        var area = new Rectangle(body.X, y, body.Width, footer - y - 10);
+        var area = new Rectangle(body.X, y, body.Width, footer - y - 36);
         if (_browsing) DrawBrowse(b, area);
         else if (_showPlaced) DrawPlaced(b, area, placed);
         else DrawMyPictures(b, area);
@@ -609,6 +610,18 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
             _buttons.Add((box, () => Bring(path)));
         }
         Text(b, $"Click one to add it. {_onPc.Count} found, mouse wheel scrolls.", area.X, area.Bottom - 22, T.Faded, area.Width, 0.7f);
+    }
+
+    /// <summary>Whether the Pictures tab is the one showing.</summary>
+    internal bool OnPictures => _tab == Tab.Pictures;
+
+    /// <summary>Show a picture that has just been added.</summary>
+    internal void Added(string name)
+    {
+        _files = _mod.Pictures.Files();
+        _file = name;
+        _showPlaced = _browsing = false;
+        _scroll = Math.Max(0, _files.IndexOf(name) - 3);
     }
 
     void Bring(string path)

@@ -26,6 +26,7 @@ You need Stardew Valley 1.6. If you don't have [SMAPI](https://smapi.io) yet, th
 - Put your own pictures and animated GIFs on your screen or in the world
 - Boosts: more energy, health and backpack space, extra bags, money, an item spawner, skills and abilities
 - Be, wear, resize, summon, hire, plant, throw, sit, fish, build and cook anything
+- Drag picture files onto the game to add and place them
 - Customise tab: map painter, screen filters and colours, change your looks, and open your farm to friends
 - Magic tab: make your own items with powers, ride a cow or a giant chicken, a second pet, and a Junimo Butler that picks up drops and waters crops
 - Place anywhere (**F6**): put furniture, machines or any item on any spot in the world, and pick it back up from a distance

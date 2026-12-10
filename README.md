@@ -128,6 +128,8 @@ them into `%APPDATA%\StardewValley\ValleyFinderPictures`. In game: **F7 > Pictur
 **Add from my PC** picks them straight from your Desktop, Downloads or Pictures folder (it shows them on
 screen, so mind your stream).
 
+- **Drag and drop** picture files from your PC onto the game: they're copied into the folder and put on your mouse
+  to place (**Space** switches between map and screen). Use windowed or borderless mode so you can drag onto it.
 - **Stick on my screen** keeps it in place on the HUD, in every save.
 - **Place in the world** puts it on the map you're on, in this save. It lies flat, so you walk over it.
 - Left click drops it, the mouse wheel (or + / -) sizes it, right click cancels.

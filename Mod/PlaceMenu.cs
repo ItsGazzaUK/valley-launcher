@@ -32,6 +32,7 @@ public class PlaceMenu : IClickableMenu
     }
 
     public bool Usable => _picture != null;
+    public bool OnScreen => _draft.OnScreen;
     public Placed Moving => _moving;
 
     /// <summary>Move the draft under the mouse.</summary>
@@ -68,6 +69,17 @@ public class PlaceMenu : IClickableMenu
 
     public override void receiveScrollWheelAction(int direction) => Resize(direction);
 
+    /// <summary>Change between lying on the map and being stuck to the screen. Not while moving one.</summary>
+    internal void SwitchPlace()
+    {
+        if (_moving != null) return;
+        bool toScreen = !_draft.OnScreen;
+        _draft.Location = toScreen ? "" : Game1.currentLocation.NameOrUniqueName;
+        _draft.Size = toScreen ? 200 : 3;
+        Follow();
+        Game1.playSound("smallSelect");
+    }
+
     public override void receiveLeftClick(int x, int y, bool playSound = true) => Drop();
 
     internal void Drop()
@@ -89,6 +101,7 @@ public class PlaceMenu : IClickableMenu
     public override void receiveKeyPress(Keys key)
     {
         if (key == Keys.Escape) Cancel();
+        else if (key == Keys.Space) SwitchPlace();
         else if (key is Keys.OemPlus or Keys.Add) Resize(1);
         else if (key is Keys.OemMinus or Keys.Subtract) Resize(-1);
     }
@@ -111,7 +124,8 @@ public class PlaceMenu : IClickableMenu
             ValleyFinder.Draw.Border(b, box, _mod.Theme.Accent, 3);
         }
 
-        const string help = "Left click: put it here    Mouse wheel or + / -: size    Right click: cancel";
+        var help = "Left click: put it here    Mouse wheel or + / -: size    Right click: cancel"
+            + (_moving != null ? "" : _draft.OnScreen ? "    Space: on the map" : "    Space: on my screen");
         var size = Game1.smallFont.MeasureString(help);
         var banner = new Rectangle((int)(Game1.uiViewport.Width - size.X) / 2 - 16, 12, (int)size.X + 32, (int)size.Y + 16);
         ValleyFinder.Draw.Panel(b, banner, _mod.Theme);

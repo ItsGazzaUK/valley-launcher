@@ -21,6 +21,7 @@ public partial class ModEntry : Mod
     public Customise Customise { get; private set; }
     public Looks Looks { get; private set; }
     public Kitchen Kitchen { get; private set; }
+    FileDrop _drop;
     public Villagers Villagers { get; } = new();
     public Plants Plants { get; } = new();
     public Antics Antics { get; } = new();
@@ -103,6 +104,8 @@ public partial class ModEntry : Mod
 
     void OnLaunched(object sender, GameLaunchedEventArgs e)
     {
+        // the window exists by now
+        _drop = new FileDrop(Warn);
         // the interface sprites load before mods do, so saved colours are painted on now
         if (GameTint.Choice(Config.GameMenuColour) != null || GameTint.Choice(Config.GameHudColour) != null)
             Tint.Refresh();
@@ -150,6 +153,7 @@ public partial class ModEntry : Mod
     {
         if (Twitch.Connected) _connectedThisSession = true;
         Pictures.Pump();
+        if (_drop?.Take() is { Count: > 0 } dropped) TakeDropped(dropped);
         if (!Context.IsWorldReady)
         {
             Twitch.Commands.Clear();
@@ -177,6 +181,37 @@ public partial class ModEntry : Mod
             if (!Locked) _chat.Process();
         }
         if (e.IsMultipleOf(300) || (_todayText == "" && e.IsMultipleOf(30))) UpdateTodayText();
+    }
+
+    /// <summary>
+    /// Pictures dragged onto the game: copied into the pictures folder and, from the Pictures tab or
+    /// while just playing, put on the mouse ready to be placed.
+    /// </summary>
+    void TakeDropped(List<string> paths)
+    {
+        var added = paths.Where(File.Exists).Select(Pictures.Import).Where(n => n != null).ToList();
+        if (!Context.IsWorldReady)
+        {
+            Monitor.Log($"Added {added.Count} dropped picture(s).", LogLevel.Info);
+            return;
+        }
+        if (added.Count == 0)
+        {
+            Game1.showRedMessage("Only pictures can be dropped here: PNG, JPG, GIF, BMP or WEBP.");
+            return;
+        }
+        var finder = Game1.activeClickableMenu as FinderMenu;
+        finder?.Added(added[0]);
+        Game1.playSound("coin");
+        Game1.addHUDMessage(new HUDMessage(added.Count == 1 ? $"Added {added[0]} to your pictures." : $"Added {added.Count} pictures.") { noIcon = true });
+
+        // other menus (inventory, a shop...) and cutscenes are left alone
+        bool ready = finder != null ? finder.OnPictures : Game1.activeClickableMenu == null && Context.IsPlayerFree;
+        if (!ready) return;
+        var place = new PlaceMenu(this, added[0], onScreen: false);
+        if (!place.Usable) return;
+        finder?.exitThisMenu(false);
+        Game1.activeClickableMenu = place;
     }
 
     void UpdateTodayText()
