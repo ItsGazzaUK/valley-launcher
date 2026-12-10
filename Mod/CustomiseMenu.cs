@@ -176,9 +176,47 @@ public partial class FinderMenu
         Say("Saved. It's kept when you sleep.");
     }
 
+    void MoveClock(int target)
+    {
+        var problem = ValleyFinder.Customise.SetTime(target);
+        if (problem != null) Say(problem, false);
+        else Say($"It's now {Game1.getTimeOfDayString(Game1.timeOfDay)}.");
+    }
+
+    int DrawClock(SpriteBatch b, Rectangle body, int y)
+    {
+        int x = body.X + 4, start = y;
+        Text(b, $"Time of day: {Game1.getTimeOfDayString(Game1.timeOfDay)}", x, y, T.Accent, body.Width);
+        y += 30;
+
+        var steps = new (string Label, int Minutes)[] { ("1 hour back", -60), ("10 mins back", -10), ("10 mins on", 10), ("1 hour on", 60) };
+        int quarter = (body.Width - 8 - 18) / 4;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            int minutes = steps[i].Minutes;
+            Add(b, new Rectangle(x + i * (quarter + 6), y, quarter, 40), steps[i].Label,
+                () => MoveClock(ValleyFinder.Customise.Shift(Game1.timeOfDay, minutes)));
+        }
+        y += 44;
+
+        var times = new (string Label, int Time)[] { ("6am", 600), ("9am", 900), ("Noon", 1200), ("3pm", 1500), ("6pm", 1800), ("10pm", 2200), ("Midnight", 2400) };
+        int seventh = (body.Width - 8 - 36) / 7;
+        for (int i = 0; i < times.Length; i++)
+        {
+            int time = times[i].Time;
+            Add(b, new Rectangle(x + i * (seventh + 6), y, seventh, 40), times[i].Label, () => MoveClock(time), Game1.timeOfDay == time);
+        }
+        y += 44;
+
+        Add(b, new Rectangle(x, y, (body.Width - 14) / 2, 40), "Stop the clock: " + OnOff(Config.StopClock), () => Config.StopClock = !Config.StopClock, Config.StopClock);
+        y += 48;
+        return y - start;
+    }
+
     void DrawWorldPage(SpriteBatch b, Rectangle body)
     {
         int y = body.Y;
+        y += DrawClock(b, body, y);
         y += Choices(b, body, y, "How fast the day goes", ValleyFinder.Customise.DaySpeeds.Select(d => d.Name).ToList(), Config.DaySpeed, i => Config.DaySpeed = i, 4);
         var tomorrow = Game1.netWorldState.Value.WeatherForTomorrow;
         y += Choices(b, body, y, "Tomorrow's weather (festivals and the first of a season stay as they are)",

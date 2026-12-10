@@ -68,7 +68,8 @@ public class Customise
 
         // the clock counts milliseconds up to the next ten minutes, so add or take away from that
         var speed = DaySpeeds[Math.Clamp(config.DaySpeed, 0, DaySpeeds.Length - 1)].Speed;
-        if (speed != 1f && Game1.shouldTimePass() && Game1.IsMasterGame && Game1.gameTimeInterval > 0)
+        if (config.StopClock && Game1.IsMasterGame) Game1.gameTimeInterval = 0;
+        else if (speed != 1f && Game1.shouldTimePass() && Game1.IsMasterGame && Game1.gameTimeInterval > 0)
             Game1.gameTimeInterval = Math.Max(0, Game1.gameTimeInterval + (int)((speed - 1f) * elapsedMilliseconds));
     }
 
@@ -113,6 +114,33 @@ public class Customise
     {
         var wash = Filters[Math.Clamp(_config().ScreenFilter, 0, Filters.Length - 1)].Wash;
         if (wash != Color.Transparent) b.Draw(Game1.staminaRect, new Rectangle(0, 0, Game1.viewport.Width, Game1.viewport.Height), wash);
+    }
+
+    static int Minutes(int time) => time / 100 * 60 + time % 100;
+    static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;
+
+    /// <summary>The time that many minutes before or after another, kept within one day: 6am to 1:50am.</summary>
+    public static int Shift(int time, int minutes) => Clock(Math.Clamp((Minutes(time) + minutes) / 10 * 10, 6 * 60, 25 * 60 + 50));
+
+    /// <summary>Move the clock. Returns why not, or null.</summary>
+    public static string SetTime(int target)
+    {
+        if (!Game1.IsMasterGame) return "Only the farm's owner can change the time.";
+        if (Game1.eventUp || Game1.isFestival()) return "Not during this.";
+        target = Shift(target, 0);
+        if (target > Game1.timeOfDay)
+        {
+            // ten minutes at a time, as the clock itself does, so machines, shops and villagers keep up
+            while (Game1.timeOfDay < target) Game1.performTenMinuteClockUpdate();
+        }
+        else if (target < Game1.timeOfDay)
+        {
+            // going back: stop ten minutes short and let the game take the last step, which refreshes the world
+            Game1.timeOfDay = Clock(Minutes(target) - 10);
+            Game1.performTenMinuteClockUpdate();
+        }
+        Game1.gameTimeInterval = 0;
+        return null;
     }
 
     public static void SetWeather(string weather)

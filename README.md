@@ -109,7 +109,7 @@ Bushes and buildings are kept when you sleep. Dig bushes up before removing the 
   water, doors and warps don't move. Changes are saved with the game; the map files are never touched.
 - **Me & farm**: rename your farmer and farm, change your looks, dye clothes, free furniture and wallpaper
   catalogues, move or paint buildings.
-- **World**: how fast the day goes, tomorrow's weather, music.
+- **World**: change the time of day (6am to 1:50am) or stop the clock, how fast the day goes, tomorrow's weather, music.
 
 ## Playing together
 **Customise > Play together** opens the farm you're playing to friends, using the game's own co-op.

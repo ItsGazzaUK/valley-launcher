@@ -20,6 +20,7 @@ public class ModConfig
     public bool HideHud { get; set; }
     /// <summary>0 half, 1 normal, 2 double, 3 quarter.</summary>
     public int DaySpeed { get; set; } = 1;
+    public bool StopClock { get; set; }
 
     public KeybindList ThrowKey { get; set; } = KeybindList.Parse("G");
     public KeybindList SitKey { get; set; } = KeybindList.Parse("H");
