@@ -59,7 +59,8 @@ public partial class ModEntry
             case 1:
                 if (!Context.IsWorldReady || _ticks < 300) return;
                 Game1.options.pauseWhenOutOfFocus = false;
-                _steps = Environment.GetEnvironmentVariable("VALLEYFINDER_PERF") == "1" ? PerfSteps() : Steps();
+                _steps = Environment.GetEnvironmentVariable("VALLEYFINDER_PLACE") == "1" ? PlaceSteps()
+                    : Environment.GetEnvironmentVariable("VALLEYFINDER_PERF") == "1" ? PerfSteps() : Steps();
                 _stage = 2;
                 _ticks = 0;
                 break;

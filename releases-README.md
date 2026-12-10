@@ -25,6 +25,7 @@ You need Stardew Valley 1.6. If you don't have [SMAPI](https://smapi.io) yet, th
 - Colour the game's own menus and HUD, or the finder window
 - Put your own pictures and animated GIFs on your screen or in the world
 - Boosts: more energy, health and backpack space, extra bags, money, an item spawner, skills and abilities
+- Place anywhere (**F6**): put furniture, machines or any item on any spot in the world, and pick it back up from a distance
 - Twitch chat commands: `!where abigail` `!get pufferfish` `!gift sam` `!today` `!birthday` `!love` `!track linus`
 
 The finder unlocks once Twitch has connected (only a channel name is needed, no password; it only reads chat).

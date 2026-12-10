@@ -49,6 +49,19 @@ Skill levels can't be taken back. The on/off abilities stop when switched off.
 Bag contents are stored in the save but can only be opened with the mod installed: empty them before removing it.
 "Health stays full" can't save you from a single hit bigger than your whole health bar.
 
+## Place anywhere
+Press **F6** (or **Boosts > Abilities > Place anywhere**). It starts off each time you load.
+
+- **Left click** puts what you're holding on that square, from any distance: water, cliffs, roofs, paths, indoors or out.
+- **Middle click** or **Delete** picks it back up, from any distance.
+- Furniture, chests, machines, fences, paths and torches become real placed things and work as usual.
+  Anything else (fish, gems, food, hats...) lies on the ground as a decoration.
+- Seeds, saplings, fertiliser, bombs, crab pots, tappers, tools and wallpaper still follow the game's rules.
+- Off in the mines, volcano and festivals, which get rebuilt.
+- Villagers can't smash what you placed with it (they can in the plain game).
+- Full chests and busy machines stay put until emptied.
+- **Pick your decorations up before removing the mod**: they're stored in your save, but only the mod shows them.
+
 ## Your pictures
 Add PNG, JPG or GIF files with **Add pictures** in the launcher, by dragging them onto it, or by dropping
 them into `%APPDATA%\StardewValley\ValleyFinderPictures`. In game: **F7 > Pictures**.

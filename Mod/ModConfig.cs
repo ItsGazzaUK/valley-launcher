@@ -8,6 +8,10 @@ public class ModConfig
     public KeybindList OpenMenuKey { get; set; } = KeybindList.Parse("F7");
     public KeybindList StopTrackingKey { get; set; } = KeybindList.Parse("F9");
 
+    // Place anywhere
+    public KeybindList PlaceAnywhereKey { get; set; } = KeybindList.Parse("F6");
+    public KeybindList TakeBackKey { get; set; } = KeybindList.Parse("MouseMiddle, Delete");
+
     // Twitch
     public string TwitchChannel { get; set; } = "";
     public bool RequireTwitch { get; set; } = true;

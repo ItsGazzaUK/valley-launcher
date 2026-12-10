@@ -826,6 +826,12 @@ public class FinderMenu : IClickableMenu, IKeyboardSubscriber
         Toggle(0, 1, "Lucky charm", Config.LuckyCharm, () => Config.LuckyCharm = !Config.LuckyCharm);
         Toggle(1, 1, "Fighter (+50% hit, +10 defence)", Config.Fighter, () => Config.Fighter = !Config.Fighter);
         Toggle(0, 2, "Freeze time", Config.FreezeTime, () => Config.FreezeTime = !Config.FreezeTime);
+        Toggle(1, 2, $"Place anywhere ({Config.PlaceAnywhereKey})", _mod.Placing.Active, () =>
+        {
+            // straight back to the game, where it's used
+            exitThisMenu(false);
+            _mod.Placing.Toggle();
+        });
 
         void Do(int column, int row, string label, Action action)
             => Add(b, new Rectangle(x + column * (half + 6), y + 168 + row * 50, half, 44), label, action);

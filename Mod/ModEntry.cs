@@ -15,6 +15,7 @@ public partial class ModEntry : Mod
     public GameTint Tint { get; private set; }
     public Pictures Pictures { get; private set; }
     public Boosts Boosts { get; private set; }
+    public PlaceAnywhere Placing { get; private set; }
     public Tab LastTab { get; set; } = Tab.People;
 
     ChatHandler _chat;
@@ -32,21 +33,28 @@ public partial class ModEntry : Mod
         _chat = new ChatHandler(this);
         Tint = new GameTint(helper, () => Config);
         Boosts = new Boosts(() => Config);
+        Placing = new PlaceAnywhere(ModManifest.UniqueID, Warn);
         // next to the saves rather than in the mod folder, so an update can't remove them
         Pictures = new Pictures(Monitor, Path.Combine(Constants.DataPath, "ValleyFinderPictures"));
 
         helper.Events.GameLoop.GameLaunched += OnLaunched;
-        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Tracker.Stop(); Pictures.Preload(); };
+        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Tracker.Stop(); Pictures.Preload(); };
         helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); Tracker.Warm(); UpdateTodayText(); };
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); _todayText = ""; };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); _todayText = ""; };
         helper.Events.GameLoop.UpdateTicked += OnTick;
         helper.Events.Input.ButtonPressed += OnButton;
         helper.Events.Display.RenderedWorld += (_, e) => { if (Context.IsWorldReady && !Game1.eventUp) Tracker.DrawWorld(e.SpriteBatch, Theme); };
+        helper.Events.Display.RenderedWorld += (_, e) =>
+        {
+            if (Placing.Active && Context.IsPlayerFree && PlaceAnywhere.AllowedHere(Game1.currentLocation))
+                Placing.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile, Theme.Accent);
+        };
         helper.Events.Display.RenderedHud += OnHud;
         helper.Events.Display.RenderedStep += (_, e) =>
         {
-            if (e.Step == StardewValley.Mods.RenderSteps.World_Sorted && Context.IsWorldReady && Config.ShowPictures && !Game1.eventUp)
-                Pictures.DrawWorld(e.SpriteBatch, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
+            if (e.Step != StardewValley.Mods.RenderSteps.World_Sorted || !Context.IsWorldReady || Game1.eventUp) return;
+            Placing.DrawDecorations(e.SpriteBatch);
+            if (Config.ShowPictures) Pictures.DrawWorld(e.SpriteBatch, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
         };
         helper.ConsoleCommands.Add("vf_find", "Search the Valley Finder. Usage: vf_find <name>", ConsoleFind);
 
@@ -158,8 +166,20 @@ public partial class ModEntry : Mod
                 Draw.Line(b, text, new Vector2(box.X + 10, box.Y + 7), Theme.Text, box.Width, 0.75f);
             }
         }
+        if (Placing.Active && Game1.activeClickableMenu == null) DrawPlacingHint(b);
         Tracker.DrawHud(b, Theme);
         _chat.Draw(b, Theme);
+    }
+
+    void DrawPlacingHint(SpriteBatch b)
+    {
+        var text = PlaceAnywhere.AllowedHere(Game1.currentLocation)
+            ? $"PLACE ANYWHERE   Left click: put down   Middle click or Delete: pick up   {Config.PlaceAnywhereKey}: off"
+            : $"PLACE ANYWHERE doesn't work in here   {Config.PlaceAnywhereKey}: off";
+        var size = Game1.smallFont.MeasureString(text) * 0.75f;
+        var box = new Rectangle((Game1.uiViewport.Width - (int)size.X - 28) / 2, 8, (int)size.X + 28, 36);
+        Draw.Panel(b, box, Theme);
+        Draw.Line(b, text, new Vector2(box.X + 14, box.Y + 8), Theme.Text, box.Width, 0.75f);
     }
 
     void OnButton(object sender, ButtonPressedEventArgs e)
@@ -178,19 +198,27 @@ public partial class ModEntry : Mod
             return;
         }
         if (!Context.IsPlayerFree) return;
+        if (Config.PlaceAnywhereKey.JustPressed())
+        {
+            Placing.Toggle();
+            return;
+        }
 
+        // in the same coordinates the HUD is drawn in, whatever the UI scale and zoom are
+        var pointer = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
         bool clickedButton = false;
         if (Config.ShowHudButton && Game1.displayHUD && e.Button == SButton.MouseLeft)
         {
-            var cursor = e.Cursor.GetScaledScreenPixels();
-            clickedButton = HudButton.Contains((int)cursor.X, (int)cursor.Y);
+            clickedButton = HudButton.Contains((int)pointer.X, (int)pointer.Y);
         }
         if (clickedButton || Config.OpenMenuKey.JustPressed())
         {
             Helper.Input.Suppress(e.Button);
             Game1.activeClickableMenu = new FinderMenu(this);
             Game1.playSound("bigSelect");
+            return;
         }
+        if (Placing.Click(e.Button, Config, e.Cursor.Tile, pointer)) Helper.Input.Suppress(e.Button);
     }
 
     void ConsoleFind(string command, string[] args)
