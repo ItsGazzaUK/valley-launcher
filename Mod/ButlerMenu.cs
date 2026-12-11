@@ -9,6 +9,17 @@ public partial class FinderMenu
 {
     static int _butler;
 
+    void RemoveButler(Butlers.Butler gone)
+    {
+        var butlers = _mod.Butlers;
+        var name = Butlers.NameOf(gone);
+        // keep the same one selected where possible
+        int at = butlers.All.IndexOf(gone);
+        butlers.Remove(gone);
+        if (at < _butler) _butler--;
+        _magicNote = $"{name} has been removed.";
+    }
+
     void DrawButlers(SpriteBatch b, Rectangle body, int y)
     {
         var butlers = _mod.Butlers;
@@ -21,23 +32,32 @@ public partial class FinderMenu
         for (int i = 0; i < all.Count; i++)
         {
             int which = i;
-            var box = new Rectangle(x + i * (wide + 6), y, wide, 44);
-            Add(b, box, "      " + Butlers.Colours[all[i].Colour % Butlers.Colours.Length].Name, () => { _butler = which; _magicNote = ""; }, _butler == i);
-            if (Critters.Find("Junimo") is { } junimo)
-                Critters.DrawIcon(b, junimo with { Tint = Butlers.Colours[all[i].Colour % Butlers.Colours.Length].Tint }, new Rectangle(box.X + 6, box.Y + 6, 32, 32));
+            var box = new Rectangle(x + i * (wide + 6), y, wide - 32, 44);
+            var name = Butlers.Coloured(all[i].Look) ? Butlers.Colours[all[i].Colour % Butlers.Colours.Length].Name : Butlers.NameOf(all[i]);
+            Add(b, box, "      " + name, () => { _butler = which; _magicNote = ""; }, _butler == i);
+            if (Butlers.KindOf(all[i].Look, all[i].Colour) is { } kind)
+                Critters.DrawIcon(b, kind, new Rectangle(box.X + 6, box.Y + 6, 32, 32));
+            Add(b, new Rectangle(box.Right + 2, y, 30, 44), "X", () => RemoveButler(all[which]));
         }
-        Add(b, new Rectangle(x + all.Count * (wide + 6), y, wide, 44), "+ Add", () =>
-        {
-            if (butlers.Add() != null) _butler = butlers.All.Count - 1;
-        }, false, all.Count < Butlers.Limit);
+        Add(b, new Rectangle(x + all.Count * (wide + 6), y, wide, 44), "+ Add", () => OpenPicker(-1), false, all.Count < Butlers.Limit);
         y += 54;
 
         if (all.Count == 0)
         {
-            Text(b, "No butlers yet. Press + Add for a Junimo that does jobs for you. You can have six.", x, y, null, body.Width);
+            Text(b, "No butlers yet. Press + Add and pick who you want to do your jobs. You can have six.", x, y, null, body.Width);
             return;
         }
         var chosen = all[_butler];
+
+        int row = (body.Width - 20) / 3;
+        Add(b, new Rectangle(x, y, row, 40), "Change who it is", () => OpenPicker(_butler), true);
+        Add(b, new Rectangle(x + row + 6, y, row, 40), "Remove this butler", () => RemoveButler(chosen));
+        Add(b, new Rectangle(x + 2 * (row + 6), y, row, 40), "Remove all butlers", () =>
+        {
+            foreach (var each in all.ToList()) butlers.Remove(each);
+            _magicNote = "All your butlers have gone.";
+        });
+        y += 46;
 
         var post = chosen.Stays ? Game1.getLocationFromName(chosen.Where) : null;
         int three = (body.Width - 20) / 3;
@@ -88,8 +108,6 @@ public partial class FinderMenu
         }
         y += (Butlers.Jobs.Length + 1) / 2 * 42 + 6;
 
-        Add(b, new Rectangle(x, y, body.Width - 8, 40), "Send this butler away", () => butlers.Remove(chosen));
-        y += 48;
         Text(b, "Planting uses seeds from its chest or your backpack. With no room for loot, it leaves things where they are.", x, y, T.Faded, body.Width, 0.75f);
     }
 }

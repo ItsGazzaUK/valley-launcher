@@ -13,7 +13,7 @@ using SObject = StardewValley.Object;
 namespace ValleyFinder;
 
 /// <summary>
-/// Junimo Butlers: each follows the farmer or stays at a post, and does whichever jobs are switched on.
+/// Butlers (Junimos, animals or villagers): each follows the farmer or stays at a post, and does whichever jobs are switched on.
 /// They are only ever drawn, never added to the world; the choices are kept in the save.
 /// </summary>
 public class Butlers
@@ -45,6 +45,8 @@ public class Butlers
     public class Butler
     {
         public int Colour { get; set; }
+        /// <summary>What it looks like: an animal, or "Villager:" and a name.</summary>
+        public string Look { get; set; } = "Junimo";
         public bool Stays { get; set; }
         public string Where { get; set; }
         public int X { get; set; }
@@ -109,14 +111,52 @@ public class Butlers
         else Me.modData[ListKey] = JsonSerializer.Serialize(All);
     }
 
-    public Butler Add()
+    public Butler Add(string look = "Junimo", int? colour = null)
     {
         if (All.Count >= Limit) return null;
-        var butler = new Butler { Colour = Enumerable.Range(0, Colours.Length).First(c => All.All(b => b.Colour != c)) };
+        var butler = new Butler { Look = look, Colour = colour ?? Enumerable.Range(0, Colours.Length).FirstOrDefault(c => All.All(b => b.Colour != c)) };
         All.Add(butler);
         Save();
         return butler;
     }
+
+    public void Become(Butler butler, string look, int? colour)
+    {
+        butler.Look = look;
+        if (colour is { } c) butler.Colour = c;
+        Save();
+    }
+
+    // ---------------------------------------------------------------- who they look like
+
+    static readonly Dictionary<string, CritterKind> _villagers = new();
+
+    /// <summary>Junimos and slimes come in any of the butler colours.</summary>
+    public static bool Coloured(string look) => look is "Junimo" or "Slime";
+
+    /// <summary>A villager's own pictures, laid out like an animal's: down, right, up, left.</summary>
+    public static CritterKind VillagerKind(NPC npc)
+        => new("Villager:" + npc.Name, npc.displayName, npc.Sprite.textureName.Value, 16, 32, false, CritterShape.Sheet, Color.White);
+
+    public static CritterKind KindOf(string look, int colour)
+    {
+        if (look != null && look.StartsWith("Villager:"))
+        {
+            if (!_villagers.TryGetValue(look, out var villager))
+            {
+                var npc = Game1.getCharacterFromName(look["Villager:".Length..]);
+                if (npc?.Sprite?.textureName.Value != null) _villagers[look] = villager = VillagerKind(npc);
+            }
+            if (villager != null) return villager;
+        }
+        // anything that's gone (a removed mod's animal, say) turns back into a Junimo
+        var kind = Critters.Find(look) ?? Critters.Find("Junimo");
+        return kind != null && Coloured(kind.Id) ? kind with { Tint = Colours[colour % Colours.Length].Tint } : kind;
+    }
+
+    public static string NameOf(Butler butler)
+        => Coloured(butler.Look) ? $"{Colours[butler.Colour % Colours.Length].Name} {butler.Look.ToLowerInvariant()}"
+            : KindOf(butler.Look, butler.Colour)?.Name ?? butler.Look;
 
     public void Remove(Butler butler)
     {
@@ -599,15 +639,17 @@ public class Butlers
 
     public void Draw(SpriteBatch b)
     {
-        if (Game1.eventUp || Critters.Find("Junimo") is not { } junimo) return;
+        if (Game1.eventUp) return;
         var here = Game1.currentLocation.NameOrUniqueName;
         for (int i = 0; i < All.Count; i++)
         {
             var butler = All[i];
-            if (butler.Body.Where != here) continue;
+            if (butler.Body.Where != here || KindOf(butler.Look, butler.Colour) is not { } kind) continue;
             float bob = (float)Math.Sin(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 250 + i * 1.7) * 4f;
-            Critters.Draw(b, junimo with { Tint = Colours[butler.Colour % Colours.Length].Tint }, butler.Body.Feet + new Vector2(0f, bob),
-                butler.Body.Facing, butler.Body.Moving, 1f, Math.Max(0f, butler.Body.Feet.Y / 10000f));
+            // only the Junimos float
+            if (!kind.Id.Contains("Junimo")) bob = 0f;
+            Critters.Draw(b, kind, butler.Body.Feet + new Vector2(0f, bob), butler.Body.Facing, butler.Body.Moving, 1f,
+                Math.Max(0f, butler.Body.Feet.Y / 10000f));
         }
     }
 
@@ -617,6 +659,7 @@ public class Butlers
         _claimed.Clear();
         _failed.Clear();
         StopChoosing();
+        _villagers.Clear();
         _warned = -3600;
     }
 }

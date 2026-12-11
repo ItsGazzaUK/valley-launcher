@@ -324,6 +324,93 @@ public partial class ModEntry
             Butlers.All[1].Y = 20;
         });
         steps.Add(() => { Render("butler-menu", AnythingMenu(MagicPage.Butlers)); Game1.keyboardDispatcher.Subscriber = null; });
+
+        // ---- picking who a butler is from the pop-up, and removing them, by clicking the buttons
+        const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        const System.Reflection.BindingFlags shared = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        FinderMenu open = null;
+        List<(Rectangle Box, Action Click)> Buttons() => (List<(Rectangle, Action)>)typeof(FinderMenu).GetField("_buttons", inside).GetValue(open);
+        void Draw(string name) { Render(name, open); Game1.keyboardDispatcher.Subscriber = null; }
+        void ClickAt(Rectangle box) => open.receiveLeftClick(box.Center.X, box.Center.Y);
+        // the pop-up's cards are the tall buttons, in order
+        List<(Rectangle Box, Action Click)> Cards() => Buttons().Where(b => b.Box.Height == 100).ToList();
+        steps.Add(() =>
+        {
+            while (Butlers.All.Count > 0) Butlers.Remove(Butlers.All[0]);
+            Critters.Reset();
+            open = AnythingMenu(MagicPage.Butlers);
+            Draw("pick-0-empty");
+            typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { -1 });
+        });
+        string[] groups = { "junimos", "farm", "pets", "villagers" };
+        var offered = new int[4];
+        for (int g = 0; g < 4; g++)
+        {
+            int group = g;
+            steps.Add(() =>
+            {
+                typeof(FinderMenu).GetField("_pickerGroup", shared).SetValue(null, group);
+                typeof(FinderMenu).GetField("_choices", inside).SetValue(open, null);
+                Draw("pick-" + (group + 1) + "-" + groups[group]);
+                offered[group] = ((System.Collections.ICollection)typeof(FinderMenu).GetField("_choices", inside).GetValue(open)).Count;
+                Log($"{groups[group]}: {offered[group]} to pick from");
+            });
+        }
+        // one of each kind, by clicking its card
+        foreach (var (group, card, look) in new[] { (0, 0, "Junimo"), (0, 7, "Slime"), (1, 0, "Farm:"), (2, 0, "Cat"), (3, 0, "Villager:") })
+        {
+            steps.Add(() =>
+            {
+                typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { -1 });
+                typeof(FinderMenu).GetField("_pickerGroup", shared).SetValue(null, group);
+                Draw("pick-open");
+                int had = Butlers.All.Count;
+                ClickAt(Cards()[card].Box);
+                Expect($"pick {look}", Butlers.All.Count == had + 1 && Butlers.All[^1].Look.StartsWith(look), Butlers.All.Count > had ? $"{Butlers.All[^1].Look} {Butlers.NameOf(Butlers.All[^1])}" : "none added");
+            });
+        }
+        steps.Add(() =>
+        {
+            // change an existing one rather than add
+            typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { 0 });
+            typeof(FinderMenu).GetField("_pickerGroup", shared).SetValue(null, 1);
+            Draw("pick-change");
+            ClickAt(Cards()[1].Box);
+            Expect("change who one is", Butlers.All.Count == 5 && Butlers.All[0].Look.StartsWith("Farm:"), Butlers.All[0].Look);
+        });
+        steps.Add(() =>
+        {
+            Butlers.Reset();
+            Expect("looks are remembered", Butlers.All.Count == 5 && Butlers.All[4].Look.StartsWith("Villager:") && Butlers.All[3].Look == "Cat",
+                string.Join(", ", Butlers.All.Select(b => b.Look)));
+            typeof(FinderMenu).GetField("_butler", shared).SetValue(null, 0);
+            Draw("pick-chips");
+            // the X beside the second butler
+            var cross = Buttons().Where(b => b.Box.Width == 30 && b.Box.Height == 44).ToList();
+            var second = Butlers.All[1];
+            ClickAt(cross[1].Box);
+            Expect("X removes that one", Butlers.All.Count == 4 && !Butlers.All.Contains(second));
+            Draw("pick-chips");
+            // the button under the row: wide ones 40 high on the second row, left to right: change, remove, remove all
+            var chips = Buttons().Where(b => b.Box.Width == 30 && b.Box.Height == 44).ToList();
+            var under = Buttons().Where(b => b.Box.Y == chips[0].Box.Y + 54).OrderBy(b => b.Box.X).ToList();
+            var chosen = Butlers.All[0];
+            ClickAt(under[1].Box);
+            Expect("remove this butler", Butlers.All.Count == 3 && !Butlers.All.Contains(chosen), $"{Butlers.All.Count}");
+            Draw("pick-chips");
+            under = Buttons().Where(b => b.Box.Y == chips[0].Box.Y + 54).OrderBy(b => b.Box.X).ToList();
+            ClickAt(under[2].Box);
+            Expect("remove all", Butlers.All.Count == 0 && !Me().modData.ContainsKey("GazzaUK.ValleyFinder/Butlers"));
+        });
+        // and see them in the world
+        steps.Add(() =>
+        {
+            foreach (var (look, colour) in new[] { ("Slime", 2), ("Farm:White Cow", 0), ("Farm:White Chicken", 0), ("Villager:Abigail", 0), ("Cat", 0), ("Junimo", 3) })
+                Butlers.Add(look, colour);
+        });
+        Wait(3);
+        steps.Add(() => Shot("butler-looks"));
+        steps.Add(() => { open = AnythingMenu(MagicPage.Butlers); Draw("pick-full"); });
         return steps;
     }
 

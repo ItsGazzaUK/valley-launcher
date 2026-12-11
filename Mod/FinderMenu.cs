@@ -86,6 +86,7 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
     {
         if (Locked && !Free(tab)) tab = Tab.Twitch;
         _tab = tab;
+        _picking = false;
         if (tab is not (Tab.Twitch or Tab.Colours)) _mod.LastTab = tab;
         if (tab == Tab.Pictures) _files = _mod.Pictures.Files();
         _typingChannel = tab == Tab.Twitch && !_mod.Twitch.Running;
@@ -255,7 +256,12 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
     public override void receiveKeyPress(Keys key)
     {
         // don't call base: it would close the menu when typing a word with "e" in it
-        if (key == Keys.Escape) { exitThisMenu(); return; }
+        if (key == Keys.Escape)
+        {
+            if (Picking) ClosePicker();
+            else exitThisMenu();
+            return;
+        }
         if (key == Keys.Enter)
         {
             if (NamingItem) { MakeRelic(); return; }
@@ -272,7 +278,12 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
 
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
-        if (!new Rectangle(xPositionOnScreen, yPositionOnScreen, width, height).Contains(x, y)) { exitThisMenu(); return; }
+        if (Picking)
+        {
+            // outside the pop-up closes it, not the whole menu
+            if (!_pickerBox.Contains(x, y)) { ClosePicker(); return; }
+        }
+        else if (!new Rectangle(xPositionOnScreen, yPositionOnScreen, width, height).Contains(x, y)) { exitThisMenu(); return; }
         foreach (var slider in _sliders)
             if (slider.Box.Contains(x, y))
             {
@@ -364,6 +375,9 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
         else if (_tab == Tab.Magic) DrawMagic(b, body);
         else if (_tab == Tab.Today) DrawToday(b, body);
         else DrawSearch(b, body);
+
+        // a pop-up sits over everything else and takes the clicks
+        if (Picking) DrawPicker(b, window);
 
         drawMouse(b);
     }

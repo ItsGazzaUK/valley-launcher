@@ -78,7 +78,8 @@ to get off. Your own horse takes the same look; pick **Horse (normal)** to chang
 
 **Pets**: a second pet follows you (any farm animal, cat, dog, slime or Junimo).
 
-**Butlers**: up to six Junimos. Each one either follows you or stays where you tell it (**Click where to work**),
+**Butlers**: up to six. **+ Add** opens a box to pick who each one is: a Junimo or slime in six colours, a farm
+animal, a cat or dog, or a villager (**Change who it is** swaps one; **X** removes it). Each one either follows you or stays where you tell it (**Click where to work**),
 and does the jobs you switch on: pick up drops, harvest, empty machines, gather forage, water, plant seeds, pet
 animals, clear weeds, twigs and plain rocks. Loot goes **into chests** (click one to make it that butler's), or
 your backpack if you prefer. With no room anywhere it leaves things where they are. A staying butler keeps
