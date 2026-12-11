@@ -70,10 +70,12 @@ public partial class FinderMenu
             _mod.Builder.Off();
             butlers.Choose(chosen, what);
         }
-        Add(b, new Rectangle(x, y, three, 40), "Follow me", () => butlers.Follow(chosen), !chosen.Stays);
-        Add(b, new Rectangle(x + three + 6, y, three, 40), "Stay where I'm standing", () =>
-            Tell(butlers.StayHere(chosen), "It'll stay here and work, even while you're elsewhere."), chosen.Stays);
-        Add(b, new Rectangle(x + 2 * (three + 6), y, three, 40), "Click where to work", () => Point(Butlers.Pointing.Post));
+        int four = (body.Width - 26) / 4;
+        Add(b, new Rectangle(x, y, four, 40), "Follow me", () => butlers.Follow(chosen), !chosen.Stays);
+        Add(b, new Rectangle(x + four + 6, y, four, 40), "Stay here", () =>
+            Tell(butlers.StayHere(chosen), "It'll stay here and work, even while you're elsewhere."), chosen.Stays && post is not null && !post.isStructure.Value);
+        Add(b, new Rectangle(x + 2 * (four + 6), y, four, 40), "Click where to work", () => Point(Butlers.Pointing.Post));
+        Add(b, new Rectangle(x + 3 * (four + 6), y, four, 40), "Go in a barn...", () => OpenPicker(_butler, building: true), post is not null && post.isStructure.Value);
         y += 46;
 
         Add(b, new Rectangle(x, y, three, 40), chosen.ToBackpack ? "Loot: my backpack" : "Loot: into chests",
@@ -82,18 +84,24 @@ public partial class FinderMenu
         Add(b, new Rectangle(x + 2 * (three + 6), y, three, 40), "Use the nearest chest", () => butlers.NearestChest(chosen), false, chosen.ChestWhere != null);
         y += 46;
 
-        var where = chosen.Stays ? $"Works at {post?.DisplayName ?? chosen.Where} ({chosen.X}, {chosen.Y})." : "Walks with you and works around you.";
+        var where = !chosen.Stays ? "Walks with you and works around you."
+            : post == null ? "The building it worked in has gone."
+            : post.isStructure.Value ? $"Works inside the {post.ParentBuilding?.buildingType.Value ?? "building"}."
+            : $"Works at {post.DisplayName} ({chosen.X}, {chosen.Y}).";
         var chest = chosen.ToBackpack ? "" : chosen.ChestWhere == null ? "  Loot goes to the nearest chest."
             : $"  Loot goes to the chest at {Game1.getLocationFromName(chosen.ChestWhere)?.DisplayName ?? chosen.ChestWhere} ({chosen.ChestX}, {chosen.ChestY}).";
-        Text(b, where + chest, x, y, T.Faded, body.Width, 0.75f);
+        var now = chosen.Break == Butlers.Pastime.None ? "" : chosen.Break == Butlers.Pastime.Nap ? "  Having a nap." : "  On a break.";
+        Text(b, where + chest + now, x, y, T.Faded, body.Width, 0.75f);
         y += 24;
 
         for (int i = 0; i < Butlers.Reaches.Length; i++)
         {
             int reach = i;
-            Add(b, new Rectangle(x + i * (three + 6), y, three, 40), "Reach: " + Butlers.Reaches[i].Name,
+            Add(b, new Rectangle(x + i * (four + 6), y, four, 40), "Reach: " + Butlers.Reaches[i].Name,
                 () => { chosen.Reach = reach; butlers.Save(); }, chosen.Reach == i);
         }
+        Add(b, new Rectangle(x + 3 * (four + 6), y, four, 40), chosen.NoBreaks ? "No breaks" : "Takes breaks",
+            () => { chosen.NoBreaks = !chosen.NoBreaks; butlers.Save(); }, !chosen.NoBreaks);
         y += 48;
 
         Text(b, "Jobs (pick as many as you like)", x, y, T.Accent, body.Width, 0.85f);
@@ -103,10 +111,10 @@ public partial class FinderMenu
             var (id, name) = Butlers.Jobs[i];
             bool on = chosen.Jobs.Contains(id);
             int done = chosen.Count(id);
-            Add(b, new Rectangle(x + i % 2 * (half + 6), y + i / 2 * 42, half, 38), name + (on ? ": ON" : "") + (done > 0 ? $"  ({done})" : ""),
+            Add(b, new Rectangle(x + i % 2 * (half + 6), y + i / 2 * 36, half, 33), name + (on ? ": ON" : "") + (done > 0 ? $"  ({done})" : ""),
                 () => butlers.Toggle(chosen, id), on);
         }
-        y += (Butlers.Jobs.Length + 1) / 2 * 42 + 6;
+        y += (Butlers.Jobs.Length + 1) / 2 * 36 + 4;
 
         Text(b, "Planting uses seeds from its chest or your backpack. With no room for loot, it leaves things where they are.", x, y, T.Faded, body.Width, 0.75f);
     }

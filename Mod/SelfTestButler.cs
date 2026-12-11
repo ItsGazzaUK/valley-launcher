@@ -340,7 +340,7 @@ public partial class ModEntry
             Critters.Reset();
             open = AnythingMenu(MagicPage.Butlers);
             Draw("pick-0-empty");
-            typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { -1 });
+            typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { -1, false });
         });
         string[] groups = { "junimos", "farm", "pets", "villagers" };
         var offered = new int[4];
@@ -361,7 +361,7 @@ public partial class ModEntry
         {
             steps.Add(() =>
             {
-                typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { -1 });
+                typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { -1, false });
                 typeof(FinderMenu).GetField("_pickerGroup", shared).SetValue(null, group);
                 Draw("pick-open");
                 int had = Butlers.All.Count;
@@ -372,7 +372,7 @@ public partial class ModEntry
         steps.Add(() =>
         {
             // change an existing one rather than add
-            typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { 0 });
+            typeof(FinderMenu).GetMethod("OpenPicker", inside).Invoke(open, new object[] { 0, false });
             typeof(FinderMenu).GetField("_pickerGroup", shared).SetValue(null, 1);
             Draw("pick-change");
             ClickAt(Cards()[1].Box);

@@ -65,7 +65,7 @@ public static class Critters
 
     /// <param name="feet">Where it stands, in world pixels.</param>
     /// <param name="facing">0 up, 1 right, 2 down, 3 left.</param>
-    public static void Draw(SpriteBatch b, CritterKind kind, Vector2 feet, int facing, bool moving, float size, float layer)
+    public static void Draw(SpriteBatch b, CritterKind kind, Vector2 feet, int facing, bool moving, float size, float layer, int? pose = null)
     {
         var texture = Load(kind);
         float scale = 4f * size;
@@ -81,6 +81,8 @@ public static class Critters
         else if (kind.Shape == CritterShape.Slime) { frame = (int)(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 160) % 4; effects = SpriteEffects.None; }
         else frame = row * 4 + step;
 
+        // a particular picture, such as asleep, instead of walking or standing
+        if (pose is { } still) { frame = still; effects = SpriteEffects.None; }
         int columns = Math.Max(1, texture.Width / kind.Width);
         var source = new Rectangle(frame % columns * kind.Width, frame / columns * kind.Height, kind.Width, kind.Height);
         if (source.Bottom > texture.Height) source.Y = 0;

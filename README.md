@@ -85,6 +85,14 @@ animals, clear weeds, twigs and plain rocks. Loot goes **into chests** (click on
 your backpack if you prefer. With no room anywhere it leaves things where they are. A staying butler keeps
 working while you're elsewhere. They leave alone things you threw away, and ore.
 
+**Barns and coops**: press **Go in a barn...** (or click the building with **Click where to work**). In there a
+butler collects eggs, milk and wool, empties auto-grabbers and machines, pets the animals and feeds them from
+your silo hay. **Open and shut barn doors** (for a butler on the farm) opens them on fine mornings and shuts them
+in the evening once everyone is back.
+
+**Breaks**: with nothing to do, a butler naps, strolls, hums or visits another butler, and gets straight back to
+work when there's a job. **Takes breaks** switches it off.
+
 Pets and mounts are only for looks and are never added to your save as animals.
 
 **Be & wear**: walk around as any of those animals, or wear whatever you're holding on your head (you keep it).

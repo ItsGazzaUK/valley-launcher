@@ -10,7 +10,7 @@ public partial class FinderMenu
     static readonly string[] PickerGroups = { "Junimos & slimes", "Farm animals", "Pets", "Villagers" };
     static int _pickerGroup;
 
-    bool _picking;
+    bool _picking, _pickingBuilding;
     /// <summary>Which butler is being changed; -1 while adding a new one.</summary>
     int _pickFor;
     Rectangle _pickerBox;
@@ -18,9 +18,10 @@ public partial class FinderMenu
 
     bool Picking => _picking && _tab == Tab.Magic && _magicPage == MagicPage.Butlers;
 
-    void OpenPicker(int butler)
+    void OpenPicker(int butler, bool building = false)
     {
         _picking = true;
+        _pickingBuilding = building;
         _pickFor = butler;
         _choices = null;
         _scroll = 0;
@@ -58,6 +59,45 @@ public partial class FinderMenu
         Game1.playSound("achievement");
     }
 
+    /// <summary>Which barn, coop or shed to go into.</summary>
+    void DrawWorkplaces(SpriteBatch b, Rectangle box, int x, int y, int inner)
+    {
+        Text(b, "Which building should this butler work in?", x, y + 4, T.Accent, inner - 70);
+        Add(b, new Rectangle(box.Right - 60, y, 44, 36), "X", ClosePicker);
+        y += 50;
+        var places = Butlers.Workplaces();
+        if (places.Count == 0)
+        {
+            Text(b, "There's no barn, coop or shed on your farm yet. You can put one up on the Build page.", x, y, null, inner);
+            return;
+        }
+        const int columns = 4, tall = 138;
+        int visible = Math.Max(1, (box.Bottom - 30 - y) / tall);
+        int rows = (places.Count + columns - 1) / columns;
+        _scroll = Math.Clamp(_scroll, 0, Math.Max(0, rows - visible));
+        int wide = (inner - (columns - 1) * 8) / columns;
+        for (int i = _scroll * columns; i < places.Count && i < (_scroll + visible) * columns; i++)
+        {
+            var building = places[i];
+            var card = new Rectangle(x + i % columns * (wide + 8), y + (i / columns - _scroll) * tall, wide, tall - 8);
+            bool hover = card.Contains(Game1.getMouseX(), Game1.getMouseY());
+            ValleyFinder.Draw.Rect(b, card, hover ? Color.Lerp(T.Soft, T.Accent, 0.4f) : T.Soft);
+            var source = building.getSourceRect();
+            float scale = Math.Min((card.Width - 16f) / source.Width, 90f / source.Height);
+            b.Draw(building.texture.Value, new Vector2(card.Center.X - source.Width * scale / 2f, card.Y + 6), source, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+            var inside = building.GetIndoors();
+            var label = building.buildingType.Value + (inside is AnimalHouse house ? $"  ({house.animalsThatLiveHere.Count} animal{(house.animalsThatLiveHere.Count == 1 ? "" : "s")})" : "");
+            Text(b, label, card.X + 8, card.Bottom - 28, null, card.Width - 12, 0.75f);
+            _buttons.Add((card, () =>
+            {
+                var butlers = _mod.Butlers;
+                if (_pickFor >= 0 && _pickFor < butlers.All.Count)
+                    Tell(butlers.SendInto(butlers.All[_pickFor], building), $"Off it goes to the {building.buildingType.Value}.");
+                _picking = false;
+            }));
+        }
+    }
+
     void DrawPicker(SpriteBatch b, Rectangle window)
     {
         // everything behind is dimmed and can't be clicked
@@ -67,6 +107,11 @@ public partial class FinderMenu
         var box = _pickerBox = new Rectangle(window.X + 40, window.Y + 50, window.Width - 80, window.Height - 80);
         ValleyFinder.Draw.Panel(b, box, T);
         int x = box.X + 16, y = box.Y + 12, inner = box.Width - 32;
+        if (_pickingBuilding)
+        {
+            DrawWorkplaces(b, box, x, y, inner);
+            return;
+        }
         Text(b, _pickFor >= 0 ? "Who should this butler be?" : "Pick your new butler", x, y + 4, T.Accent, inner - 70);
         Add(b, new Rectangle(box.Right - 60, y, 44, 36), "X", ClosePicker);
         y += 46;

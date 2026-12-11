@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
+using StardewValley.Buildings;
 using StardewValley.Characters;
+using StardewValley.GameData.FarmAnimals;
 using StardewValley.Locations;
 using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
@@ -24,8 +26,9 @@ public class Butlers
     /// <summary>In the order a butler gets to them.</summary>
     public static readonly (string Id, string Name)[] Jobs =
     {
-        ("Drops", "Pick up drops"), ("Harvest", "Harvest crops"), ("Machines", "Empty machines"), ("Forage", "Gather forage"),
-        ("Water", "Water crops"), ("Plant", "Plant my seeds"), ("Pet", "Pet animals"), ("Clear", "Clear weeds, twigs and stones")
+        ("Drops", "Pick up drops"), ("Harvest", "Harvest crops"), ("Produce", "Collect eggs, milk and wool"), ("Machines", "Empty machines"),
+        ("Forage", "Gather forage"), ("Water", "Water crops"), ("Plant", "Plant my seeds"), ("Feed", "Feed the animals"), ("Pet", "Pet animals"),
+        ("Doors", "Open and shut barn doors"), ("Clear", "Clear weeds, twigs and stones")
     };
 
     public static readonly (string Name, Color Tint)[] Colours =
@@ -58,15 +61,26 @@ public class Butlers
         public string ChestWhere { get; set; }
         public int ChestX { get; set; }
         public int ChestY { get; set; }
+        /// <summary>Breaks are taken unless this is set.</summary>
+        public bool NoBreaks { get; set; }
         public HashSet<string> Jobs { get; set; } = new() { "Drops", "Water" };
 
         [JsonIgnore] public Companions.Follower Body { get; } = new();
         [JsonIgnore] public Dictionary<string, int> Done { get; } = new();
         [JsonIgnore] public Task Task;
         [JsonIgnore] public int Rest, Busy;
+        [JsonIgnore] public Pastime Break;
+        [JsonIgnore] public int Idle, Left;
+        [JsonIgnore] public Vector2 Spot;
 
         public int Count(string job) => Done.TryGetValue(job, out int n) ? n : 0;
     }
+
+    /// <summary>What a butler with nothing to do is up to.</summary>
+    public enum Pastime { None, Nap, Stroll, Music, Visit }
+
+    /// <summary>How long without work before a break, in ticks.</summary>
+    public const int BreakAfter = 480;
 
     /// <summary>One thing to go and do.</summary>
     public record Task(string Job, Vector2 Tile, object Thing);
@@ -235,7 +249,9 @@ public class Butlers
         if (_choosingFor == null || !All.Contains(_choosingFor)) { StopChoosing(); return null; }
         if (Choosing == Pointing.Post)
         {
-            if (StayAt(_choosingFor, tile) is { } why) return why;
+            var building = Game1.currentLocation.getBuildingAt(tile);
+            var why = building?.GetIndoors() != null && !building.isCabin ? SendInto(_choosingFor, building) : StayAt(_choosingFor, tile);
+            if (why != null) return why;
         }
         else
         {
@@ -417,10 +433,11 @@ public class Butlers
 
         if (butler.Task is not { } task)
         {
-            var home = butler.Stays ? Feet(new Vector2(butler.X, butler.Y)) : Me.getStandingPosition() + Places[index % Places.Length];
-            body.StepTo(home, Math.Max(5f, Vector2.Distance(body.Feet, home) / 20f), 8f);
+            Idle(butler, index);
             return;
         }
+        butler.Idle = 0;
+        butler.Break = Pastime.None;
         var target = task.Thing switch
         {
             Debris d when d.Chunks.Count > 0 => d.Chunks[0].position.Value + new Vector2(32f, 32f),
@@ -438,6 +455,58 @@ public class Butlers
         }
         else _failed.Add(claim);
         Drop(butler);
+    }
+
+    // ---------------------------------------------------------------- time off
+
+    Vector2 Home(Butler butler, int index)
+        => butler.Stays ? Feet(new Vector2(butler.X, butler.Y)) : Me.getStandingPosition() + Places[index % Places.Length];
+
+    void Idle(Butler butler, int index)
+    {
+        var body = butler.Body;
+        var home = Home(butler, index);
+        // a following butler only gets time off while the farmer stands still
+        bool free = !butler.NoBreaks && (butler.Stays || !Me.isMoving());
+        if (!free)
+        {
+            butler.Idle = 0;
+            butler.Break = Pastime.None;
+        }
+        else butler.Idle++;
+        if (!free || butler.Idle < BreakAfter)
+        {
+            body.StepTo(home, Math.Max(5f, Vector2.Distance(body.Feet, home) / 20f), 8f);
+            return;
+        }
+
+        if (butler.Break == Pastime.None || --butler.Left <= 0) NewPastime(butler, home);
+        switch (butler.Break)
+        {
+            case Pastime.Stroll:
+                body.StepTo(butler.Spot, 1.5f, 4f);
+                // a look round, then somewhere else
+                if (!body.Moving && Game1.random.NextDouble() < 0.01) butler.Spot = Near(home, 3);
+                break;
+            case Pastime.Visit:
+                body.StepTo(butler.Spot, 2.5f, 8f);
+                break;
+            default:
+                body.Moving = false;
+                break;
+        }
+    }
+
+    static Vector2 Near(Vector2 home, int squares)
+        => home + new Vector2(Game1.random.Next(-squares, squares + 1) * 64f, Game1.random.Next(-squares, squares + 1) * 64f);
+
+    void NewPastime(Butler butler, Vector2 home)
+    {
+        butler.Left = Game1.random.Next(600, 1200);
+        var friends = All.Where(b => b != butler && b.Body.Where == butler.Body.Where && b.Task == null).ToList();
+        var next = (Pastime)Game1.random.Next(1, friends.Count > 0 ? 5 : 4);
+        butler.Break = next;
+        butler.Spot = next == Pastime.Visit ? friends[Game1.random.Next(friends.Count)].Body.Feet + new Vector2(64f, 0f) : Near(home, 3);
     }
 
     static HoeDirt DirtAt(GameLocation location, Vector2 tile)
@@ -511,6 +580,16 @@ public class Butlers
                 return location.objects.Pairs.Where(p => Rubbish(p.Value)).Select(p => new Task(job, p.Key, null));
             case "Pet":
                 return location.animals.Values.Where(a => !a.wasPet.Value && !a.wasAutoPet.Value).Select(a => new Task(job, a.Tile, a));
+            case "Produce":
+                return location.animals.Values.Where(Milkable).Select(a => new Task(job, a.Tile, a))
+                    .Concat(location.objects.Pairs.Where(p => LaidThere(location, p.Value) || Grabbed(p.Value) != null).Select(p => new Task(job, p.Key, null)));
+            case "Feed":
+                if (location is not AnimalHouse house || Hungry(house) is not { } trough) return Enumerable.Empty<Task>();
+                return new[] { new Task(job, trough, null) };
+            case "Doors":
+                return Barns(location).Where(DoorWrong).Select(b => new Task(job, location is AnimalHouse
+                    ? new Vector2(butler.X, butler.Y)
+                    : new Vector2(b.tileX.Value + b.animalDoor.X, b.tileY.Value + b.animalDoor.Y), b));
             default:
                 return Enumerable.Empty<Task>();
         }
@@ -546,11 +625,92 @@ public class Butlers
     {
         "Drops" => task.Thing is Debris d && d.Chunks.Count > 0 && location.debris.Contains(d),
         "Pet" => task.Thing is FarmAnimal a && !a.wasPet.Value,
+        "Produce" => task.Thing is FarmAnimal milk ? Milkable(milk)
+            : location.objects.TryGetValue(task.Tile, out var egg) && (LaidThere(location, egg) || Grabbed(egg) != null),
+        "Feed" => !location.objects.ContainsKey(task.Tile),
+        "Doors" => task.Thing is Building barn && DoorWrong(barn),
         "Water" => Dry(DirtAt(location, task.Tile)),
         "Harvest" => Ripe(DirtAt(location, task.Tile)),
         "Plant" => DirtAt(location, task.Tile) is { crop: null },
         _ => location.objects.ContainsKey(task.Tile)
     };
+
+    // ---------------------------------------------------------------- barns and coops
+
+    // cows, goats and sheep: ready, grown up, and the kind that's milked or sheared
+    static bool Milkable(FarmAnimal a)
+        => a.currentProduce.Value != null && a.isAdult() && a.GetHarvestType() == FarmAnimalHarvestType.HarvestWithTool;
+
+    /// <summary>Eggs, feathers and the like on a coop floor, and truffles dug up on the farm.</summary>
+    static bool LaidThere(GameLocation location, SObject o)
+        => o.IsSpawnedObject && (location is AnimalHouse && !o.bigCraftable.Value || o.QualifiedItemId == "(O)430");
+
+    /// <summary>What an auto-grabber is holding.</summary>
+    static Chest Grabbed(SObject o) => o.QualifiedItemId == "(BC)165" && o.heldObject.Value is Chest held && !held.isEmpty() ? held : null;
+
+    /// <summary>An empty feeding spot, while there's hay in a silo and not yet enough out for everyone.</summary>
+    static Vector2? Hungry(AnimalHouse house)
+    {
+        if (Game1.getFarm().piecesOfHay.Value <= 0) return null;
+        var layer = house.map.Layers[0];
+        int out_ = 0;
+        Vector2? empty = null;
+        for (int x = 0; x < layer.LayerWidth; x++)
+            for (int y = 0; y < layer.LayerHeight; y++)
+            {
+                if (house.doesTileHaveProperty(x, y, "Trough", "Back") == null) continue;
+                var at = new Vector2(x, y);
+                if (house.objects.TryGetValue(at, out var o)) { if (o.QualifiedItemId == "(O)178") out_++; }
+                else empty ??= at;
+            }
+        return out_ < house.animalsThatLiveHere.Count ? empty : null;
+    }
+
+    /// <summary>The barns a butler looks after from here: all of them from the farm, or the one it's inside.</summary>
+    static IEnumerable<Building> Barns(GameLocation location)
+    {
+        IEnumerable<Building> all = location is AnimalHouse ? new[] { location.ParentBuilding } : location.IsFarm ? location.buildings : Enumerable.Empty<Building>();
+        return all.Where(b => b?.GetIndoors() is AnimalHouse && b.animalDoor.X >= 0);
+    }
+
+    /// <summary>Open on a fine morning; shut in the evening, but only once everyone is back inside.</summary>
+    static bool DoorWrong(Building b)
+    {
+        var farm = Game1.getFarm();
+        bool fine = !farm.IsRainingHere() && !farm.IsWinterHere();
+        if (!b.animalDoorOpen.Value) return fine && Game1.timeOfDay >= 630 && Game1.timeOfDay < 1700;
+        var house = (AnimalHouse)b.GetIndoors();
+        return Game1.timeOfDay >= 1800 && house.animalsThatLiveHere.All(id => house.animals.ContainsKey(id));
+    }
+
+    /// <summary>Post a butler inside a building, with the jobs that make sense there.</summary>
+    public string SendInto(Butler butler, Building building)
+    {
+        var inside = building.GetIndoors();
+        if (inside == null) return "That one has no inside to work in.";
+        Drop(butler);
+        var door = inside.warps.FirstOrDefault();
+        var entry = door == null ? new Vector2(3, 3) : new Vector2(door.X, door.Y - 1);
+        butler.Stays = true;
+        butler.Where = inside.NameOrUniqueName;
+        butler.X = (int)entry.X;
+        butler.Y = (int)entry.Y;
+        butler.Reach = Reaches.Length - 1;
+        if (inside is AnimalHouse)
+            foreach (var job in new[] { "Drops", "Produce", "Feed", "Pet", "Machines" })
+                butler.Jobs.Add(job);
+        else
+            foreach (var job in new[] { "Drops", "Machines" })
+                butler.Jobs.Add(job);
+        butler.Body.Where = null;
+        _failed.Clear();
+        Save();
+        return null;
+    }
+
+    /// <summary>Buildings a butler can work inside.</summary>
+    public static List<Building> Workplaces()
+        => Game1.getFarm().buildings.Where(b => !b.isCabin && b.GetIndoors() != null).ToList();
 
     // ---------------------------------------------------------------- doing it
 
@@ -631,6 +791,57 @@ public class Butlers
             case "Pet":
                 ((FarmAnimal)task.Thing).pet(Me, true);
                 return true;
+
+            case "Produce":
+                if (task.Thing is FarmAnimal animal)
+                {
+                    if (!Milkable(animal)) return false;
+                    var produce = ItemRegistry.Create<SObject>("(O)" + animal.currentProduce.Value);
+                    produce.Quality = animal.produceQuality.Value;
+                    if (animal.hasEatenAnimalCracker.Value) produce.Stack = 2;
+                    if (!CanStore(butler, location, produce)) return false;
+                    animal.HandleStatsOnProduceCollected(produce, (uint)produce.Stack);
+                    animal.currentProduce.Value = null;
+                    animal.friendshipTowardFarmer.Value = Math.Min(1000, animal.friendshipTowardFarmer.Value + 5);
+                    animal.ReloadTextureIfNeeded();
+                    Me.gainExperience(0, 5);
+                    Store(butler, location, tile, produce);
+                    return true;
+                }
+                if (!location.objects.TryGetValue(tile, out var laid)) return false;
+                if (Grabbed(laid) is { } grabber)
+                {
+                    foreach (var item in grabber.Items.Where(i => i != null).ToList())
+                    {
+                        if (!CanStore(butler, location, item)) return false;
+                        grabber.Items.Remove(item);
+                        Store(butler, location, tile, item);
+                    }
+                    grabber.clearNulls();
+                    return true;
+                }
+                var egg = (SObject)laid.getOne();
+                egg.Quality = laid.Quality;
+                if (!CanStore(butler, location, egg)) return false;
+                location.objects.Remove(tile);
+                Store(butler, location, tile, egg);
+                Me.gainExperience(0, 5);
+                location.localSound("pickUpItem");
+                return true;
+
+            case "Feed":
+                var hay = GameLocation.GetHayFromAnySilo(location.GetRootLocation());
+                if (hay == null || location.objects.ContainsKey(tile)) return false;
+                location.objects.Add(tile, hay);
+                location.localSound("woodyStep");
+                return true;
+
+            case "Doors":
+                var barn = (Building)task.Thing;
+                if (!DoorWrong(barn)) return false;
+                barn.animalDoorOpen.Value = !barn.animalDoorOpen.Value;
+                location.localSound("doorCreak");
+                return true;
         }
         return false;
     }
@@ -646,10 +857,20 @@ public class Butlers
             var butler = All[i];
             if (butler.Body.Where != here || KindOf(butler.Look, butler.Colour) is not { } kind) continue;
             float bob = (float)Math.Sin(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 250 + i * 1.7) * 4f;
-            // only the Junimos float
-            if (!kind.Id.Contains("Junimo")) bob = 0f;
-            Critters.Draw(b, kind, butler.Body.Feet + new Vector2(0f, bob), butler.Body.Facing, butler.Body.Moving, 1f,
-                Math.Max(0f, butler.Body.Feet.Y / 10000f));
+            // only the Junimos float, and not while asleep
+            if (!kind.Id.Contains("Junimo") || butler.Break == Pastime.Nap) bob = 0f;
+            float layer = Math.Max(0f, butler.Body.Feet.Y / 10000f);
+            // farm animals have a picture of themselves asleep
+            int? frame = butler.Break == Pastime.Nap && kind.Id.StartsWith("Farm:")
+                && Game1.farmAnimalData.TryGetValue(kind.Id["Farm:".Length..], out var data) ? data.SleepFrame : null;
+            Critters.Draw(b, kind, butler.Body.Feet + new Vector2(0f, bob), butler.Body.Facing, butler.Body.Moving, 1f, layer, frame);
+
+            int bubble = butler.Break switch { Pastime.Nap => 24, Pastime.Music => 56, Pastime.Visit when !butler.Body.Moving => 20, _ => 0 };
+            if (bubble == 0) continue;
+            int emote = bubble + (int)(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 250) % 4;
+            var above = Game1.GlobalToLocal(Game1.viewport, butler.Body.Feet - new Vector2(32f, Critters.TallOf(kind) * 4f + 68f));
+            b.Draw(Game1.emoteSpriteSheet, above, new Rectangle(emote * 16 % Game1.emoteSpriteSheet.Width, emote * 16 / Game1.emoteSpriteSheet.Width * 16, 16, 16),
+                Color.White, 0f, Vector2.Zero, 4f, SpriteEffects.None, 0.9f);
         }
     }
 
