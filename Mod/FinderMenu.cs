@@ -66,6 +66,20 @@ public partial class FinderMenu : IClickableMenu, IKeyboardSubscriber
         Game1.keyboardDispatcher.Subscriber = this;
     }
 
+    /// <summary>The window, opened straight onto a page of the Magic tab.</summary>
+    internal static FinderMenu OnMagic(ModEntry mod, MagicPage page)
+    {
+        _magicPage = page;
+        return new FinderMenu(mod, Tab.Magic);
+    }
+
+    internal static FinderMenu OnSpawner(ModEntry mod)
+    {
+        mod.Config.BoostsEnabled = true;
+        _boostPage = BoostPage.Spawner;
+        return new FinderMenu(mod, Tab.Boosts);
+    }
+
     void Resize()
     {
         width = Math.Min(1180, Game1.uiViewport.Width - 48);

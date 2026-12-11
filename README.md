@@ -33,6 +33,12 @@ No password or token is needed: it only reads chat. It never posts in chat.
 **Original** puts it back. It works on top of interface packs. The game's files are never changed.
 A few small pieces (such as the portrait frame) and text colour stay as they were.
 
+## Quick wheel
+Hold **R**, point at a power and let go. A quick tap leaves the wheel open so you can click instead (right click
+closes). **Change my wheel** picks any eight of: place anywhere, ride, sit, home, water, butlers, fish, painter,
+throw, plant, pet animals, refill, fast feet, magnet, time, hide HUD, spawner, item maker, build, cook and more.
+The key is `WheelKey` in the mod's `config.json`.
+
 ## Boosts
 Press **TURN ON BOOSTS** first (Boosts tab; works without Twitch).
 

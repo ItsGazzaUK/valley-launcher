@@ -349,6 +349,12 @@ public partial class ModEntry : Mod
             return;
         }
         if (!Context.IsPlayerFree) return;
+        if (Config.WheelKey.JustPressed())
+        {
+            Helper.Input.Suppress(e.Button);
+            Game1.activeClickableMenu = new WheelMenu(this, e.Button);
+            return;
+        }
         if (Config.PlaceAnywhereKey.JustPressed())
         {
             Builder.Off();

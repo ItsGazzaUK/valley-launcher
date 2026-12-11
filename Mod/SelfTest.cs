@@ -59,7 +59,8 @@ public partial class ModEntry
             case 1:
                 if (!Context.IsWorldReady || _ticks < 300) return;
                 Game1.options.pauseWhenOutOfFocus = false;
-                _steps = Environment.GetEnvironmentVariable("VALLEYFINDER_BARN") == "1" ? BarnSteps()
+                _steps = Environment.GetEnvironmentVariable("VALLEYFINDER_WHEEL") == "1" ? WheelSteps()
+                    : Environment.GetEnvironmentVariable("VALLEYFINDER_BARN") == "1" ? BarnSteps()
                     : Environment.GetEnvironmentVariable("VALLEYFINDER_BUTLER") == "1" ? ButlerSteps()
                     : Environment.GetEnvironmentVariable("VALLEYFINDER_TIME") == "1" ? TimeSteps()
                     : Environment.GetEnvironmentVariable("VALLEYFINDER_DROP") == "1" ? DropSteps()

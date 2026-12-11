@@ -28,6 +28,7 @@ You need Stardew Valley 1.6. If you don't have [SMAPI](https://smapi.io) yet, th
 - Be, wear, resize, summon, hire, plant, throw, sit, fish, build and cook anything
 - Drag picture files onto the game to add and place them
 - Change the time of day or stop the clock
+- Quick wheel: hold R, point at a favourite power and let go
 - Butlers work in barns and coops, look after the animals, and take breaks when there's nothing to do
 - Pick who your butler is from a pop-up: Junimos, slimes, animals or villagers
 - Up to six butlers: they follow you or work where you click, farm for you and put the loot in chests

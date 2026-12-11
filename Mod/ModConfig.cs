@@ -25,6 +25,10 @@ public class ModConfig
     public KeybindList ThrowKey { get; set; } = KeybindList.Parse("G");
     public KeybindList SitKey { get; set; } = KeybindList.Parse("H");
 
+    /// <summary>Hold to open the quick wheel.</summary>
+    public KeybindList WheelKey { get; set; } = KeybindList.Parse("R");
+    public List<string> WheelSlots { get; set; } = new() { "place", "ride", "sit", "home", "water", "butlers", "fish", "menu" };
+
     // Twitch
     public string TwitchChannel { get; set; } = "";
     public bool RequireTwitch { get; set; } = true;

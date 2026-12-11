@@ -84,7 +84,7 @@ public partial class FinderMenu
             Array.FindIndex(ValleyFinder.Customise.WaterColours, c => c.Hex == Config.WaterColour),
             i => Config.WaterColour = ValleyFinder.Customise.WaterColours[i].Hex);
         Add(b, new Rectangle(body.X + 4, y, half, 42), "Hide the whole HUD: " + OnOff(Config.HideHud), () => Config.HideHud = !Config.HideHud, Config.HideHud);
-        Text(b, $"The menu still opens with {Config.OpenMenuKey}.", body.X + half + 16, y + 10, T.Faded, half - 12, 0.8f);
+        Text(b, $"The menu still opens with {Config.OpenMenuKey}, and the quick wheel with {Config.WheelKey}.", body.X + half + 16, y + 10, T.Faded, half - 12, 0.8f);
     }
 
     void DrawMapPage(SpriteBatch b, Rectangle body)
