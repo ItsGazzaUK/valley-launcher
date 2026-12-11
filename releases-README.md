@@ -28,6 +28,7 @@ You need Stardew Valley 1.6. If you don't have [SMAPI](https://smapi.io) yet, th
 - Be, wear, resize, summon, hire, plant, throw, sit, fish, build and cook anything
 - Drag picture files onto the game to add and place them
 - Change the time of day or stop the clock
+- Up to six butlers: they follow you or work where you click, farm for you and put the loot in chests
 - Customise tab: map painter, screen filters and colours, change your looks, and open your farm to friends
 - Magic tab: make your own items with powers, ride a cow or a giant chicken, a second pet, and a Junimo Butler that picks up drops and waters crops
 - Place anywhere (**F6**): put furniture, machines or any item on any spot in the world, and pick it back up from a distance

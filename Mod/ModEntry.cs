@@ -26,6 +26,7 @@ public partial class ModEntry : Mod
     public Plants Plants { get; } = new();
     public Antics Antics { get; } = new();
     public Builder Builder { get; } = new();
+    public Butlers Butlers { get; } = new();
     public MapPainter Painter { get; } = new();
     public Tab LastTab { get; set; } = Tab.People;
 
@@ -64,9 +65,9 @@ public partial class ModEntry : Mod
         Pictures = new Pictures(Monitor, Path.Combine(Constants.DataPath, "ValleyFinderPictures"));
 
         helper.Events.GameLoop.GameLaunched += OnLaunched;
-        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Villagers.Reset(); Antics.Reset(); Builder.Off(); Tracker.Stop(); Pictures.Preload(); };
+        helper.Events.GameLoop.SaveLoaded += (_, _) => { Guide.Reset(); Spawner.Reset(); Placing.Reset(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Villagers.Reset(); Antics.Reset(); Builder.Off(); Butlers.Reset(); Tracker.Stop(); Pictures.Preload(); };
         helper.Events.GameLoop.DayStarted += (_, _) => { Tracker.NewDay(); Tracker.Warm(); UpdateTodayText(); };
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Villagers.Reset(); Antics.Reset(); Builder.Off(); _todayText = ""; };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => { Tracker.Stop(); Placing.Off(); Companions.Reset(); Relics.Reset(); Painter.Reset(); Customise.Reset(); Villagers.Reset(); Antics.Reset(); Builder.Off(); Butlers.Reset(); _todayText = ""; };
         // nothing summoned or switched on may be caught up in a save
         helper.Events.GameLoop.DayEnding += (_, _) => { Companions.SendMountsAway(); Relics.Pause(); Customise.RestoreWater(); };
         helper.Events.GameLoop.Saving += (_, _) => Companions.SendMountsAway();
@@ -83,6 +84,7 @@ public partial class ModEntry : Mod
             if (!Context.IsWorldReady) return;
             Customise.DrawFilter(e.SpriteBatch);
             if (Builder.Active && Context.IsPlayerFree) Builder.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile);
+            if (Butlers.Choosing != Butlers.Pointing.None && Context.IsPlayerFree) Butlers.DrawChoosing(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile);
             if (Painter.Active && Context.IsPlayerFree) Painter.DrawCursor(e.SpriteBatch, Helper.Input.GetCursorPosition().Tile, Theme.Accent);
         };
         helper.Events.Display.RenderedHud += OnHud;
@@ -93,6 +95,7 @@ public partial class ModEntry : Mod
             Plants.Draw(e.SpriteBatch);
             Antics.Draw(e.SpriteBatch);
             Companions.Draw(e.SpriteBatch);
+            Butlers.Draw(e.SpriteBatch);
             if (Config.ShowPictures) Pictures.DrawWorld(e.SpriteBatch, (Game1.activeClickableMenu as PlaceMenu)?.Moving);
         };
         helper.ConsoleCommands.Add("vf_find", "Search the Valley Finder. Usage: vf_find <name>", ConsoleFind);
@@ -163,6 +166,7 @@ public partial class ModEntry : Mod
         Boosts.Update();
         Relics.Update();
         Companions.Update();
+        Butlers.Update();
         Villagers.Update();
         Antics.Update();
         // paints the farmer ready for resizing; never done while the world is being drawn
@@ -259,6 +263,9 @@ public partial class ModEntry : Mod
         if (Builder.Active && Game1.activeClickableMenu == null)
             DrawHint(b, Builder.Removing ? "TAKE DOWN   Left click: a building made here   Right click: stop"
                 : "BUILD   Left click: put it up   Right click: stop");
+        if (Butlers.Choosing != Butlers.Pointing.None && Game1.activeClickableMenu == null)
+            DrawHint(b, Butlers.Choosing == Butlers.Pointing.Post ? "BUTLER   Left click: work here   Right click: cancel"
+                : "BUTLER   Left click a chest: put loot in it   Right click: cancel");
         Tracker.DrawHud(b, Theme);
         _chat.Draw(b, Theme);
     }
@@ -379,6 +386,18 @@ public partial class ModEntry : Mod
         if (Builder.Active)
         {
             if (BuildClick(e)) Helper.Input.Suppress(e.Button);
+            return;
+        }
+        if (Butlers.Choosing != Butlers.Pointing.None)
+        {
+            if (e.Button == SButton.MouseRight) { Butlers.StopChoosing(); Game1.playSound("bigDeSelect"); }
+            else if (e.Button == SButton.MouseLeft && !OverHud())
+            {
+                if (Butlers.Point(e.Cursor.Tile) is { } cannot) Game1.showRedMessage(cannot);
+                else Game1.playSound("dwop");
+            }
+            else return;
+            Helper.Input.Suppress(e.Button);
             return;
         }
         if (Config.ThrowKey.JustPressed())

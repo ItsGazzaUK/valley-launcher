@@ -4,9 +4,9 @@ using StardewValley;
 
 namespace ValleyFinder;
 
-public enum MagicPage { Items, Ride, Pets, Be, Size, People, Play, Build, Cook }
+public enum MagicPage { Items, Ride, Pets, Be, Size, People, Play, Build, Cook, Butlers }
 
-/// <summary>The Magic tab: the item maker, the mounts, and the pet and butler.</summary>
+/// <summary>The Magic tab: the item maker, the mounts and the second pet.</summary>
 public partial class FinderMenu
 {
     static MagicPage _magicPage;
@@ -35,13 +35,13 @@ public partial class FinderMenu
     {
         if (!StardewModdingAPI.Context.IsWorldReady) return;
         int x = body.X + 4, y = body.Y;
-        string[] names = { "Item maker", "Ride anything", "Pets & butler", "Be & wear", "Resize", "People", "Plant & play", "Build", "Cook" };
-        // five on the first row, four on the second
+        string[] names = { "Item maker", "Ride anything", "Pets", "Be & wear", "Resize", "People", "Plant & play", "Build", "Cook", "Butlers" };
+        // two rows of five
         for (int i = 0; i < names.Length; i++)
         {
             var page = (MagicPage)i;
-            int row = i < 5 ? 0 : 1, count = row == 0 ? 5 : 4, column = row == 0 ? i : i - 5;
-            int each = (body.Width - 8 - (count - 1) * 6) / count;
+            int row = i / 5, column = i % 5;
+            int each = (body.Width - 8 - 24) / 5;
             Add(b, new Rectangle(x + column * (each + 6), y + row * 40, each, 36), names[i],
                 () => { _magicPage = page; _magicNote = ""; _scroll = 0; }, _magicPage == page);
         }
@@ -55,6 +55,7 @@ public partial class FinderMenu
         else if (_magicPage == MagicPage.People) DrawPeople(b, body, y);
         else if (_magicPage == MagicPage.Play) DrawPlay(b, body, y);
         else if (_magicPage == MagicPage.Build) DrawBuild(b, body, y);
+        else if (_magicPage == MagicPage.Butlers) DrawButlers(b, body, y);
         else DrawCook(b, body, y);
 
         Text(b, _magicNote, x, body.Bottom - 26, T.Accent, body.Width, 0.8f);
@@ -148,7 +149,6 @@ public partial class FinderMenu
         Text(b, "Pick a second pet to follow you", body.X + 4, y, T.Accent, body.Width, 0.85f);
         y += 28;
         y += DrawAnimals(b, body, y, "No pet", friends.PetKind, id => friends.PetKind = id) + 4;
-        Add(b, new Rectangle(body.X + 4, y, body.Width - 8, 48), "Junimo Butler: " + (friends.ButlerOn ? "ON" : "OFF"), () => friends.ButlerOn = !friends.ButlerOn, friends.ButlerOn);
-        Text(b, "The blue Junimo follows you, picks up drops and waters crops close by.", body.X + 4, y + 54, T.Faded, body.Width, 0.75f);
+        Text(b, "Looking for the Junimo Butler? It has a page of its own now: Butlers.", body.X + 4, y + 8, T.Faded, body.Width, 0.8f);
     }
 }

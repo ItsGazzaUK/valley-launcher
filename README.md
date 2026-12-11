@@ -76,8 +76,13 @@ Works without Twitch.
 **Ride anything**: pick an animal and press **HOP ON** (outdoors, no stable needed). Right click open ground
 to get off. Your own horse takes the same look; pick **Horse (normal)** to change it back.
 
-**Pets & butler**: a second pet follows you (any farm animal, cat, dog, slime or Junimo). The **Junimo Butler**
-follows you, picks up drops and waters crops close by. It leaves alone things you threw away yourself.
+**Pets**: a second pet follows you (any farm animal, cat, dog, slime or Junimo).
+
+**Butlers**: up to six Junimos. Each one either follows you or stays where you tell it (**Click where to work**),
+and does the jobs you switch on: pick up drops, harvest, empty machines, gather forage, water, plant seeds, pet
+animals, clear weeds, twigs and plain rocks. Loot goes **into chests** (click one to make it that butler's), or
+your backpack if you prefer. With no room anywhere it leaves things where they are. A staying butler keeps
+working while you're elsewhere. They leave alone things you threw away, and ore.
 
 Pets and mounts are only for looks and are never added to your save as animals.
 

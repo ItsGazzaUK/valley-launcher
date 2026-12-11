@@ -94,12 +94,13 @@ public partial class ModEntry
             // far enough away that the farmer's own pull doesn't take them first
             Game1.createItemDebris(ItemRegistry.Create("(O)388", 5), Game1.player.getStandingPosition() + new Vector2(-320f, 0f), -1);
             Game1.createObjectDebris("(O)390", (int)me.X + 5, (int)me.Y, -1, 0, 1f, Here());
-            Companions.ButlerOn = true;
+            Butlers.All.Clear();
+            Butlers.Add().ToBackpack = true;
         });
         void Drops(string when)
         {
             foreach (var d in Here().debris)
-                Log($"  {when}: item={d.item?.QualifiedItemId} id={d.itemId.Value} type={d.debrisType.Value} chunks={d.Chunks.Count} at={(d.Chunks.Count > 0 ? d.Chunks[0].position.Value : default)} by={d.DroppedByPlayerID.Value} butler={Companions.Butler.Feet} me={Game1.player.getStandingPosition()}");
+                Log($"  {when}: item={d.item?.QualifiedItemId} id={d.itemId.Value} type={d.debrisType.Value} chunks={d.Chunks.Count} at={(d.Chunks.Count > 0 ? d.Chunks[0].position.Value : default)} by={d.DroppedByPlayerID.Value} butler={Butlers.All[0].Body.Feet} me={Game1.player.getStandingPosition()}");
         }
         // the save has crops of its own there too, so give it time to get round them all
         int Dry() => Here().terrainFeatures.Pairs.Count(p => p.Value is HoeDirt { crop: not null } d && d.needsWatering() && d.state.Value == HoeDirt.dry
@@ -110,8 +111,8 @@ public partial class ModEntry
         steps.Add(() => Drops("left over"));
         steps.Add(() =>
         {
-            Expect("butler watered the crops", crops.Count > 0 && Dry() == 0 && crops.All(t => ((HoeDirt)Here().terrainFeatures[t]).state.Value == HoeDirt.watered), $"(watered {Companions.Watered}, still dry {Dry()})");
-            Expect("butler picked up the drops", Count("(O)388") == 5 && Count("(O)390") >= 1, $"(wood {Count("(O)388")} stone {Count("(O)390")} collected {Companions.Collected} left {Here().debris.Count})");
+            Expect("butler watered the crops", crops.Count > 0 && Dry() == 0 && crops.All(t => ((HoeDirt)Here().terrainFeatures[t]).state.Value == HoeDirt.watered), $"(watered {Butlers.All[0].Count("Water")}, still dry {Dry()})");
+            Expect("butler picked up the drops", Count("(O)388") == 5 && Count("(O)390") >= 1, $"(wood {Count("(O)388")} stone {Count("(O)390")} collected {Butlers.All[0].Count("Drops")} left {Here().debris.Count})");
             Shot("butler");
         });
 
@@ -257,7 +258,7 @@ public partial class ModEntry
                 typeof(FinderMenu).GetField("_magicPage", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, page);
                 Render(shot, menu);
             });
-        steps.Add(() => { Companions.PetKind = ""; Companions.ButlerOn = false; });
+        steps.Add(() => { Companions.PetKind = ""; Butlers.Remove(Butlers.All[0]); });
         return steps;
     }
 }

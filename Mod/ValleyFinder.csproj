@@ -4,7 +4,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>ValleyFinder</AssemblyName>
     <RootNamespace>ValleyFinder</RootNamespace>
-    <Version>1.10.0</Version>
+    <Version>1.11.0</Version>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>10</LangVersion>
